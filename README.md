@@ -79,10 +79,10 @@ artifact of the synfast ordering bug.
 Test 4 (joint r/τ estimation from Q/U maps, Fisher-benchmarked) was an
 exploratory extension. Its results predate the synfast spectra-ordering
 fix, and it is **out of scope for the benchmark suite**: regenerating it
-is deliberately deferred. Code and historical results stay in the repo
-for provenance (`data_generation_test4.py`, `scripts/train_test4.py`,
-`results_v3/` — including the instructive NSIDE≥32 r-channel collapse,
-see git history). The paper covers Tests 1–3 only.
+is deliberately deferred. The Test-4 code and historical results
+(including the instructive NSIDE≥32 r-channel collapse) were removed
+from the working tree (2026-12) and live in git history.
+The paper covers Tests 1–3 only.
 
 **Main finding:** spectral convolution is the right inductive bias for
 CMB polarization on masked skies (Test 2), while noisy scalar maps favor
@@ -115,11 +115,11 @@ import healpy as hp
 from torch_harmonics_healpix.models import SpectralCNN
 
 model = SpectralCNN(
-    in_channels=3,       # Test 1: 1 (T only); Tests 2/3/4: 3 (Q, U, mask)
-    out_channels=2,      # Test 1: 1; Test 2: 2; Test 3: 1; Test 4: 2
+    in_channels=3,       # Test 1: 1 (T only); Tests 2/3: 3 (Q, U, mask)
+    out_channels=2,      # Test 1: 1; Test 2: 2; Test 3: 1
     nside=16,
     hidden_channels=32,
-    num_blocks=4,        # Tests 2/3 use 4; Test 4 uses 3
+    num_blocks=4,        # Tests 2/3 use 4
     inpaint=False,       # True for f_sky < 1.0
 )
 model.load_state_dict(torch.load("test2_v2_fix_fsky1.0.pt", map_location="cpu"))
@@ -132,8 +132,7 @@ with torch.no_grad():
     ell_ep, ell_bp = model(x)[0].tolist()
 ```
 
-Output conventions: Test 1 → ℓ_peak; Test 2 → (ℓ_Ep, ℓ_Bp); Test 3 → τ;
-Test 4 → (log(r + 1e-4), τ).
+Output conventions: Test 1 → ℓ_peak; Test 2 → (ℓ_Ep, ℓ_Bp); Test 3 → τ.
 
 ## Setup
 
@@ -141,16 +140,16 @@ Test 4 → (log(r + 1e-4), τ).
 uv venv .venv --python 3.11
 source .venv/bin/activate
 
-# v4 stack (torch-harmonics 0.9.2 requires torch >=2.11)
-uv pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu130
-uv pip install torch-harmonics==0.9.2
+# current stack (torch-harmonics 0.9.4 requires torch >=2.14,<2.15)
+uv pip install "torch==2.14.*" --index-url https://download.pytorch.org/whl/cpu
+uv pip install torch-harmonics==0.9.4
 uv pip install healpy astropy scipy h5py numpy camb pytest
 uv pip install -e .
 ```
 
 > The old `torch-harmonics==0.8.0 --no-deps` pin (V100 ABI issue) is
-> obsolete on the v4 stack; 0.9.2 is installed normally. cu130 wheels
-> require sm_80+ (A100) — for V100 use the cu124 build with 0.8.0.
+> obsolete; 0.9.4 installs normally. cu130 wheels require sm_80+ (A100)
+> — for V100 use the cu124 build with 0.8.0.
 
 ## Project Structure
 
@@ -161,28 +160,25 @@ torch-harmonics-healpix/
 │   ├── data_generation.py           # Test 1: scalar power-spectrum maps
 │   ├── data_generation_test2.py     # Test 2: polarization Q/U maps + masks
 │   ├── data_generation_test3.py     # Test 3: CAMB τ spectra (raw_cl=True)
-│   ├── data_generation_test4.py     # (archived) Test 4 r/τ spectra — out of suite scope
 │   ├── mcmc_baseline.py             # exact-likelihood spectrum fit (Test 1)
 │   ├── mcmc_baselines_test2_3.py    # baselines for Tests 2 & 3 (exact likelihood)
 │   └── models/
 │       ├── spectral_cnn.py          # SpectralCNN (fixed ℓ_max)
 │       └── multires_spectral_cnn.py # MultiResSpectralCNN (ablation)
 ├── scripts/
-│   ├── train_test{1,2,3}_v2.py      # Tests 1–3 training
-│   ├── train_test4.py               # (archived) Test 4 training — out of suite scope
-│   ├── generate_test4_hdf5.py       # pre-generate NSIDE=128 datasets
+│   ├── train_test1_v3.py            # Test 1 training (noise sweep, seeds)
+│   ├── train_test2_v2.py            # Test 2 training (f_sky sweep, seeds)
+│   ├── train_test3_v2.py            # Test 3 training
 │   ├── precompute_test3_camb.py     # parallel CAMB cache (CPU cluster)
-│   ├── fisher_forecast.py           # Fisher bounds (fixed lmax_calc=500)
-│   ├── run_fisher_mcmc_test4.py     # (archived) Test 4 Fisher + MH-MCMC
-│   ├── eval_test4_at_fiducial.py    # fiducial-point RMSE evaluation
-│   ├── compare_cnn_fisher.py        # CNN vs Fisher summary tables
-│   ├── monitoring/                  # cron/agent training monitors
+│   ├── run_mcmc_benchmark.py        # Test 1 exact-likelihood MCMC baseline
+│   ├── run_mcmc_test23_v4.py        # Tests 2/3 exact-likelihood baselines
+│   ├── run_mcmc_namaster_v4.py      # Test 2 NaMaster pseudo-C_ℓ baseline
+│   ├── setup_popeye_venv_v4.sh      # Popeye venv builder
 │   └── archive/                     # superseded one-off scripts
-├── slurm/                           # Slurm jobs (Expanse GPU + Popeye CPU)
-│   └── archive/                     # superseded v1/v2 jobs
-├── results/                         # v1/v2 JSONs + model weights (provenance)
-├── results_v3/                      # v3 results (superseded for Tests 2-4)
-├── results_v4/                      # v4 (synfast fix + exact-likelihood) — current
+├── slurm/                           # Slurm jobs (Expanse GPU + Popeye CPU/GPU)
+│   └── archive/                     # superseded v1–v4 jobs
+├── results_v4/                      # v4 exact-likelihood + NaMaster baselines
+├── results_v4b/                     # v4b campaign (100k maps, 3 seeds) — current
 ├── tests/                           # unit tests (CPU + GPU)
 ├── BENCHMARKS.md                    # all benchmark tables
 ├── ARCHITECTURE.md                  # architecture notes and comparisons
@@ -199,12 +195,12 @@ Each training script writes a JSON with metrics and a `.pt` checkpoint:
 python scripts/train_test1_v3.py --noise_std 0 --n_train 100000 --skip_mcmc --output results_v4b/test1_noise0.json
 
 # Test 2 (per sky fraction)
-python scripts/train_test2_v2.py --f_sky 0.5 --output results/test2_fsky0.5.json
+python scripts/train_test2_v2.py --f_sky 0.5 --output results_v4b/test2_fsky0.5.json
 
 # Test 3 (uses corrected CAMB cache; ~2h of CAMB calls without one)
 python scripts/precompute_test3_camb.py --output camb_cache_test3_v3.fits
 python scripts/train_test3_v2.py --camb_cache camb_cache_test3_v3.fits \
-    --output results_v3/test3_v3.json
+    --output results_v4b/test3_seed42.json
 
 # Multi-seed resumable training (v4b campaign pattern)
 python scripts/train_test2_v2.py --f_sky 0.5 --n_train 100000 \
@@ -214,13 +210,15 @@ python scripts/train_test2_v2.py --f_sky 0.5 --n_train 100000 \
 ## Running on Clusters
 
 - **Popeye (Slurm, account `soap`):** CPU jobs on `gen` (MCMC baselines,
-  Fisher, CAMB caches); GPU jobs on `gpupreempt` (A100-40GB on
-  `pcn-16-06`; preemptible — the v4 scripts checkpoint every epoch).
-  v4 jobs: `sbatch slurm/run_mcmc_v4_popeye.slurm`,
-  `sbatch slurm/train_v4_popeye.slurm`. Venv:
+  CAMB caches); GPU jobs on `gpupreempt` (A100-40GB on
+  `pcn-16-06`; preemptible — the v4b script checkpoints every epoch).
+  v4b campaign: `sbatch slurm/train_v4b_popeye.slurm`; baselines:
+  `sbatch slurm/run_mcmc_v4_popeye.slurm`,
+  `sbatch slurm/run_mcmc_namaster_v4b_popeye.slurm`. Venv:
   `~/torch-hh-v4-venv` (build with `scripts/setup_popeye_venv_v4.sh`).
-- **Expanse (GPU, Slurm):** legacy v2/v3 training jobs.
-  `sbatch slurm/eval_fiducial_v3_expanse.slurm`, `sbatch slurm/train_test3_v3_expanse.slurm`, ...
+- **Expanse (GPU, Slurm):** full test suite including GPU tests:
+  `sbatch slurm/run_tests.slurm`. Legacy v2/v3 training jobs live in
+  `slurm/archive/` and git history.
 
 Workflow: `git commit && git push` locally, `git pull` on the cluster, submit
 from the repo clone. See [AGENTS.md](AGENTS.md) for accounts, environments,

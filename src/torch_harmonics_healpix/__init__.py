@@ -17,7 +17,6 @@ from .mcmc_baselines_test2_3 import (
     mcmc_estimate_ell_ep_bp,
     evaluate_mcmc_test2,
     evaluate_mcmc_test3,
-    mcmc_baseline_r_tau,
 )
 
 # Model imports are lazy to avoid requiring torch-harmonics for basic usage
@@ -45,7 +44,6 @@ __all__ = [
     "mcmc_estimate_ell_ep_bp",
     "evaluate_mcmc_test2",
     "evaluate_mcmc_test3",
-    "mcmc_baseline_r_tau",
     "SpectralCNN",
     "MultiResSpectralCNN",
 ]

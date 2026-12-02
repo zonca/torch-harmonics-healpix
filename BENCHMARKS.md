@@ -9,13 +9,16 @@ baselines and KT19's published NNhealpix numbers.
 
 | Version | Status | Notes |
 |---------|--------|-------|
-| v4      | **current** | synfast `new=True` spectra-ordering fix (Tests 2–4 data regenerated), exact-likelihood MCMC baselines matching KT19 |
+| v4b     | **current** | 100k maps (KT19 budget), 3 seeds/config, A100 on Popeye; corrected data + multi-seed errors |
+| v4      | interim (20k maps) | synfast `new=True` spectra-ordering fix (Tests 2–4 data regenerated), exact-likelihood MCMC baselines matching KT19 |
 | v3      | superseded (Tests 2–4) | CAMB `raw_cl=True` (C_ℓ fix), Huber τ loss, Fisher at fixed `lmax_calc=500` — **polarization maps still carried the synfast ordering bug** |
 | v2      | superseded | Test 3/4 maps generated with D_ℓ amplitudes (unit bug); Tests 1–2 unaffected and still current |
 | v1      | superseded | early runs, per-split masks bug |
 
-All v1/v2 JSONs remain in `results/` for provenance; v3 results are in
-`results_v3/`; v4 results land in `results_v4/`.
+Current results live in `results_v4b/` (CNN campaign) and `results_v4/`
+(exact-likelihood + NaMaster baselines). The superseded v1–v3 result
+directories were removed from the working tree (2026-12) and live in git
+history.
 
 **⚠ v4 data-integrity notice (2026-10).** Every polarization map generated
 before v4 (Tests 2, 3, 4 — CNN training *and* MCMC evaluation) is
@@ -226,13 +229,13 @@ at NSIDE 16/32/128, benchmarked against Fisher Cramér–Rao bounds). It is
 **out of scope for this project's benchmark suite**: its v1–v3 results
 were produced with the pre-v4 synfast spectra-ordering bug (like all
 polarization data before 2026-10), and regenerating it was deliberately
-deferred. The code, result JSONs, and analysis remain in the repository
-for provenance:
+deferred. The code, result JSONs, and analysis were removed from the
+working tree (2026-12) and live in git history (pre-2026-12 paths):
+`src/torch_harmonics_healpix/data_generation_test4.py`,
+`scripts/train_test4.py`, `scripts/run_fisher_mcmc_test4.py`,
+`results/` (v2), `results_v3/` (v3, incl. the multi-fiducial
+collapse analysis), Fisher bounds `results_v3/fisher_multifid/`.
 
-- Data/models: `src/torch_harmonics_healpix/data_generation_test4.py`,
-  `scripts/train_test4.py`, `scripts/run_fisher_mcmc_test4.py`
-- Results: `results/` (v2), `results_v3/` (v3, incl. the multi-fiducial
-  collapse analysis), Fisher bounds `results_v3/fisher_multifid/`
 - Historical note: the NSIDE≥32 r-channel collapse (r̂ constant ≈ 0.0011
   independent of input, robust to 16× capacity, 4× spectral diversity,
   and head parameterisation) remains an instructive negative result; see

@@ -1,13 +1,13 @@
-"""Tests for CAMB-based data generation (Tests 3 and 4).
+"""Tests for CAMB-based data generation (Test 3).
 
 The whole module requires the optional `camb` dependency — it is skipped
 if camb is not installed. CAMB calls at lmax=47 take ~2 s each; this
-module makes ~18 of them (~35 s), shared via module-scoped fixtures.
+module makes ~19 of them (~40 s), shared via module-scoped fixtures.
 
 Coverage:
-  - generate_camb_spectra (Test 3): shape, τ → reionization-bump monotonicity
-  - generate_camb_spectra_r_tau (Test 4): shape, r → BB scaling, raw C_ℓ convention
-  - generate_tau_map / generate_r_tau_map: shapes, masking, noise, reproducibility
+  - generate_camb_spectra (Test 3): shape, τ → reionization-bump monotonicity,
+    raw C_ℓ convention
+  - generate_tau_map: shapes, masking, noise, reproducibility
   - precompute_camb_spectra: disk cache (write once, read back identical)
   - generate_test3_dataset: end-to-end with a monkeypatched tiny spectrum grid
   - evaluate_mcmc_test3: smoke test with a tiny grid
@@ -23,7 +23,6 @@ import pytest
 camb = pytest.importorskip("camb", reason="camb not installed")
 
 import torch_harmonics_healpix.data_generation_test3 as dg3
-import torch_harmonics_healpix.data_generation_test4 as dg4
 from torch_harmonics_healpix.data_generation_test3 import (
     generate_camb_spectra,
     generate_tau_map,
@@ -32,14 +31,6 @@ from torch_harmonics_healpix.data_generation_test3 import (
     TAU_MAX,
     LMAX,
     NSIDE,
-)
-from torch_harmonics_healpix.data_generation_test4 import (
-    generate_camb_spectra_r_tau,
-    generate_r_tau_map,
-    precompute_camb_spectra_r_tau,
-    R_MAX,
-    TAU_MIN as TAU4_MIN,
-    TAU_MAX as TAU4_MAX,
 )
 
 
@@ -57,19 +48,6 @@ def ee_tau_low_high():
     ee_low, _ = generate_camb_spectra(tau=TAU_MIN, lmax=LMAX)
     ee_high, _ = generate_camb_spectra(tau=TAU_MAX, lmax=LMAX)
     return ee_low, ee_high
-
-
-@pytest.fixture(scope="module")
-def ee_bb_r_zero():
-    """(EE, BB) at r=0, τ=0.05 — lensing-only BB and the raw-C_ℓ check."""
-    return generate_camb_spectra_r_tau(r=0.0, tau=0.05, lmax=LMAX)
-
-
-@pytest.fixture(scope="module")
-def bb_r_max():
-    """BB at r=R_MAX, τ=0.05 — tensor B modes."""
-    _, bb = generate_camb_spectra_r_tau(r=R_MAX, tau=0.05, lmax=LMAX)
-    return bb
 
 
 # ---------------------------------------------------------------------------
@@ -129,32 +107,13 @@ class TestCamBTest3Spectra:
         assert cl_bb[2:20].max() < cl_ee[2:20].max(), \
             "r=0 BB (lensing only) should be far below EE"
 
-
-class TestCamBTest4Spectra:
-    """CAMB E/B spectra as a function of (r, τ) (Test 4)."""
-
-    def test_shape(self, ee_bb_r_zero):
-        cl_ee, cl_bb = ee_bb_r_zero
-        assert cl_ee.shape == (LMAX + 1,)
-        assert cl_bb.shape == (LMAX + 1,)
-        assert np.all(cl_bb >= 0)
-
-    def test_bb_scales_with_r(self, ee_bb_r_zero, bb_r_max):
-        """Tensor BB amplitude grows with r (r=0.01 vs r=0)."""
-        _, bb_zero = ee_bb_r_zero
-        # Large-scale tensor BB at r=0.01 dominates the lensing floor.
-        assert bb_r_max[2:20].mean() > 10 * bb_zero[2:20].mean(), (
-            f"BB(r=0.01) should be >> BB(r=0): "
-            f"{bb_r_max[2:20].mean():.3e} vs {bb_zero[2:20].mean():.3e}"
-        )
-
-    def test_raw_cl_convention(self, ee_bb_r_zero):
+    def test_raw_cl_convention(self, ee_bb_tau_mid):
         """The D_ℓ→C_ℓ fix: C_ℓ must decay at high ℓ, D_ℓ must stay flat.
 
         Regression guard for the amplitude bug documented in AGENTS.md:
         CAMB's default returns D_ℓ, but hp.synfast expects C_ℓ.
         """
-        cl_ee, _ = ee_bb_r_zero
+        cl_ee, _ = ee_bb_tau_mid
         ell = np.arange(LMAX + 1)
         d_ell = ell * (ell + 1) * cl_ee / (2 * np.pi)
         # C_ℓ falls by an order of magnitude from the bump to ℓ=47 for EE
@@ -249,88 +208,11 @@ class TestTauMapGeneration:
         assert np.isfinite(q).all()
 
 
-class TestRTauMapGeneration:
-    """generate_r_tau_map with pre-computed spectra (no CAMB call)."""
-
-    def test_shapes(self, ee_bb_r_zero):
-        cl_ee, cl_bb = ee_bb_r_zero
-        q, u, mask = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0,
-                                        None, cl_ee=cl_ee, cl_bb=cl_bb)
-        npix = hp.nside2npix(NSIDE)
-        assert q.shape == (npix,) and u.shape == (npix,) and mask.shape == (npix,)
-
-    def test_shared_mask(self, ee_bb_r_zero):
-        """A caller-supplied mask must be used verbatim (mask-channel contract)."""
-        cl_ee, cl_bb = ee_bb_r_zero
-        mask_in = np.zeros(hp.nside2npix(NSIDE), dtype=np.float32)
-        mask_in[: mask_in.size // 2] = 1.0
-        q, u, mask_out = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0,
-                                            None, cl_ee=cl_ee, cl_bb=cl_bb,
-                                            mask=mask_in)
-        np.testing.assert_array_equal(mask_in, mask_out)
-        assert np.all(q[mask_out == 0] == 0)
-
-    def test_camb_spectra_generated_when_not_provided(self):
-        """cl_ee=None must trigger the internal CAMB call (r=0, τ=0.05)."""
-        q, u, mask = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0, None)
-        npix = hp.nside2npix(NSIDE)
-        assert q.shape == (npix,) and u.shape == (npix,)
-        assert np.isfinite(q).all() and np.isfinite(u).all()
-
-    def test_rng_reproducible_and_global_state_preserved(self, ee_bb_r_zero):
-        """Same-seed Generators give identical maps, and hp.synfast's legacy
-        global RNG must be fully restored afterwards (save/restore contract)."""
-        cl_ee, cl_bb = ee_bb_r_zero
-        state_before = np.random.get_state()
-
-        q1, u1, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0,
-                                       np.random.default_rng(7),
-                                       cl_ee=cl_ee, cl_bb=cl_bb)
-        q2, u2, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0,
-                                       np.random.default_rng(7),
-                                       cl_ee=cl_ee, cl_bb=cl_bb)
-        np.testing.assert_array_equal(q1, q2)
-        np.testing.assert_array_equal(u1, u2)
-
-        state_after = np.random.get_state()
-        # MT19937 state tuple: (name, 624 keys, pos, has_gauss, cached)
-        name_a, keys_a, pos_a, has_gauss_a, _ = np.random.get_state()
-        name_b, keys_b, pos_b, has_gauss_b, _ = state_before
-        assert name_a == name_b
-        np.testing.assert_array_equal(keys_a, keys_b)
-        assert pos_a == pos_b and has_gauss_a == has_gauss_b
-
-    def test_noise_with_rng_increases_variance(self, ee_bb_r_zero):
-        cl_ee, cl_bb = ee_bb_r_zero
-        q0, u0, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0,
-                                       np.random.default_rng(1),
-                                       cl_ee=cl_ee, cl_bb=cl_bb)
-        q1, u1, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 2.0, 1.0,
-                                       np.random.default_rng(1),
-                                       cl_ee=cl_ee, cl_bb=cl_bb)
-        assert np.var(q1) > np.var(q0), "Noise must raise the map variance"
-        assert np.var(u1) > np.var(u0)
-
-    def test_noise_without_rng_uses_legacy_global(self, ee_bb_r_zero):
-        """rng=None + noise falls back to np.random; deterministic only
-        under an explicit global seed."""
-        cl_ee, cl_bb = ee_bb_r_zero
-        np.random.seed(3)
-        q1, u1, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 2.0, 1.0,
-                                       None, cl_ee=cl_ee, cl_bb=cl_bb)
-        np.random.seed(3)
-        q2, u2, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 2.0, 1.0,
-                                       None, cl_ee=cl_ee, cl_bb=cl_bb)
-        np.testing.assert_array_equal(q1, q2)
-        np.testing.assert_array_equal(u1, u2)
-
-
 class TestPartialSpectrumProvision:
     """Partial spectrum provision: only the missing spectrum is regenerated.
 
-    Regression tests: generate_r_tau_map used to regenerate BOTH spectra
-    whenever either was missing (silently discarding the one provided), and
-    generate_tau_map discarded a provided cl_bb when cl_ee was missing.
+    Regression test: generate_tau_map used to regenerate BOTH spectra
+    whenever either was missing (silently discarding the one provided).
     CAMB is monkeypatched with an amplitude sentinel: a regenerated
     spectrum is tiny (1e-6), so any visible map power proves the provided
     (unit-amplitude) spectrum was the one actually used.
@@ -378,43 +260,6 @@ class TestPartialSpectrumProvision:
         q, u, _ = generate_tau_map(0.05, NSIDE, LMAX, 0.0, 1.0, None,
                                    cl_ee=self._spectra(1.0),
                                    cl_bb=self._spectra(1.0))
-        assert np.std(q) > 0.05
-
-    def test_r_tau_map_provided_ee(self, monkeypatch):
-        calls = []
-
-        def fake_gen(r, tau, lmax):
-            calls.append((r, tau))
-            return self._spectra(1e-6), self._spectra(1e-6)
-
-        monkeypatch.setattr(dg4, "generate_camb_spectra_r_tau", fake_gen)
-        q, u, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0, None,
-                                     cl_ee=self._spectra(1.0), cl_bb=None)
-        assert len(calls) == 1, "must regenerate only the missing BB"
-        assert np.std(q) > 0.05, "provided EE must drive the map power"
-
-    def test_r_tau_map_provided_bb(self, monkeypatch):
-        calls = []
-
-        def fake_gen(r, tau, lmax):
-            calls.append((r, tau))
-            return self._spectra(1e-6), self._spectra(1e-6)
-
-        monkeypatch.setattr(dg4, "generate_camb_spectra_r_tau", fake_gen)
-        q, u, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0, None,
-                                     cl_ee=None, cl_bb=self._spectra(1.0))
-        assert len(calls) == 1, "must regenerate only the missing EE"
-        assert np.std(q) > 0.05, "provided BB must drive the map power"
-
-    def test_r_tau_map_both_provided_no_camb(self, monkeypatch):
-        def fail_gen(r, tau, lmax):
-            raise AssertionError("CAMB must not be called when both "
-                                 "spectra are provided")
-
-        monkeypatch.setattr(dg4, "generate_camb_spectra_r_tau", fail_gen)
-        q, u, _ = generate_r_tau_map(0.0, 0.05, NSIDE, LMAX, 0.0, 1.0, None,
-                                     cl_ee=self._spectra(1.0),
-                                     cl_bb=self._spectra(1.0))
         assert np.std(q) > 0.05
 
 
@@ -529,10 +374,6 @@ class TestCambImportError:
         with pytest.raises(ImportError, match="CAMB is required for Test 3"):
             generate_camb_spectra(tau=0.05, lmax=LMAX)
 
-    def test_test4_raises(self):
-        with pytest.raises(ImportError, match="CAMB is required for Test 4"):
-            generate_camb_spectra_r_tau(r=0.01, tau=0.05, lmax=LMAX)
-
 
 class TestSpectrumPadding:
     """If CAMB ever returns fewer than lmax+1 rows, the generators must
@@ -554,38 +395,3 @@ class TestSpectrumPadding:
         assert cl_bb.shape == (LMAX + 1,)
         np.testing.assert_array_equal(cl_ee[-5:], 0.0)
         np.testing.assert_array_equal(cl_bb[-5:], 0.0)
-
-    def test_test4_pads_to_lmax_plus_one(self):
-        cl_ee, cl_bb = generate_camb_spectra_r_tau(r=0.01, tau=0.05, lmax=LMAX)
-        assert cl_ee.shape == (LMAX + 1,)
-        assert cl_bb.shape == (LMAX + 1,)
-        np.testing.assert_array_equal(cl_ee[-5:], 0.0)
-        np.testing.assert_array_equal(cl_bb[-5:], 0.0)
-
-
-class TestPrecomputeRTauGrid:
-    """precompute_camb_spectra_r_tau: (r, τ) sampling + per-pair CAMB loop."""
-
-    def test_shapes_ranges_reproducibility(self):
-        r, tau, ee, bb = precompute_camb_spectra_r_tau(
-            n_spectra=2, lmax=LMAX, seed=42)
-        assert r.shape == (2,) and tau.shape == (2,)
-        assert ee.shape == (2, LMAX + 1)
-        assert bb.shape == (2, LMAX + 1)
-        # r is sampled in log space over (0, R_MAX]; τ uniform in range
-        assert np.all((r >= 0) & (r <= R_MAX))
-        assert np.all((tau >= TAU4_MIN) & (tau <= TAU4_MAX))
-        assert np.all(np.isfinite(ee)) and np.all(bb >= 0)
-
-        # Same seed → bit-identical grid
-        r2, tau2, ee2, bb2 = precompute_camb_spectra_r_tau(
-            n_spectra=2, lmax=LMAX, seed=42)
-        np.testing.assert_array_equal(r, r2)
-        np.testing.assert_array_equal(tau, tau2)
-        np.testing.assert_array_equal(ee, ee2)
-        np.testing.assert_array_equal(bb, bb2)
-
-        # Different seed → different parameter draw
-        r3, _, _, _ = precompute_camb_spectra_r_tau(
-            n_spectra=2, lmax=LMAX, seed=7)
-        assert not np.allclose(r, r3), "different seeds must differ"

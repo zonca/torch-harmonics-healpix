@@ -1,11 +1,10 @@
-"""MCMC baselines for Test 2 (polarization), Test 3 (τ estimation), and Test 4 (joint r/τ estimation).
+"""MCMC baselines for Test 2 (polarization) and Test 3 (τ estimation).
 
 These reproduce the maximum-likelihood estimators from Krachmalnicoff & Tomasi (2019)
 Sections 6.2 and 6.3. Run on CPU (Popeye) since they don't need GPU.
 
 Test 2 MCMC: Fit ℓ_Ep and ℓ_Bp from the EE and BB power spectra of Q/U maps.
 Test 3 MCMC: Fit τ from the EE power spectrum of Q/U maps using CAMB templates.
-Test 4 MCMC (mcmc_baseline_r_tau): Joint r/τ estimation via chi-squared grid search.
 
 v4 (2026-10) improvements:
   - Exact Gaussian (Wishart) likelihood instead of the χ² approximation
@@ -267,98 +266,3 @@ def evaluate_mcmc_test3(
         "n_maps": n_maps,
     }
 
-
-def mcmc_baseline_r_tau(
-    q_map: np.ndarray,
-    u_map: np.ndarray,
-    mask: np.ndarray,
-    r_grid: np.ndarray,
-    tau_grid: np.ndarray,
-    cl_ee_array: np.ndarray,
-    cl_bb_array: np.ndarray,
-    noise_std: float = 0.0,
-    nside: int = 16,
-    lmax: int = 47,
-) -> dict:
-    """MCMC baseline for Test 4: joint r/τ estimation via exact-likelihood grid search.
-
-    For each (r, τ) in the grid, compare the (noise-bias included, f_sky-corrected)
-    model spectra to the observed pseudo-C_ℓ via the exact Gaussian likelihood
-    over ℓ ∈ [2, 2·N_side], and find the best-fit (r, τ).
-
-    Args:
-        q_map: Q polarization map (1D HEALPix array).
-        u_map: U polarization map (1D HEALPix array).
-        mask: Sky mask (1D HEALPix array, 1=observed, 0=masked).
-        r_grid: 1D array of r values to search over.
-        tau_grid: 1D array of τ values to search over.
-        cl_ee_array: Pre-computed EE spectra, shape (n_spectra, lmax+1).
-            Must be ordered as a flattened (r, τ) grid with index = tau_idx * n_r + r_idx.
-        cl_bb_array: Pre-computed BB spectra, shape (n_spectra, lmax+1).
-            Same ordering as cl_ee_array.
-        noise_std: White noise in μK (0 for no noise).
-        nside: HEALPix Nside.
-        lmax: Maximum multipole.
-
-    Returns:
-        Dict with keys: r_best, tau_best, r_pct_error, tau_pct_error, chi2_grid.
-        Note: r_pct_error and tau_pct_error are always NaN; the caller must compute
-        percentage errors using known true values.
-    """
-    npix = hp.nside2npix(nside)
-    f_sky = float(np.mean(mask))
-
-    # Observed pseudo-C_ℓ from masked Q/U maps, corrected to full sky.
-    # Fit range ℓ ∈ [2, 2·N_side] (no pixel window: maps are pixwin=False;
-    # E/B are zero at ℓ=0,1; ℓ > 2·N_side is aliasing-dominated).
-    maps_in = np.array([np.zeros_like(q_map), q_map, u_map])
-    cl_obs = hp.anafast(maps_in, lmax=lmax, pol=True)
-    lmax_fit = min(2 * nside, lmax)
-    cl_ee_obs = np.maximum(cl_obs[1][2: lmax_fit + 1] / f_sky, 1e-30)
-    cl_bb_obs = np.maximum(cl_obs[2][2: lmax_fit + 1] / f_sky, 1e-30)
-
-    # Noise power spectrum (white noise)
-    noise_cl = noise_std**2 * 4.0 * np.pi / npix if noise_std > 0.0 else 0.0
-
-    ell = np.arange(2, lmax_fit + 1)
-    n_modes = (2 * ell + 1) * f_sky
-
-    # Build 2D grid over (r, τ)
-    r_mesh, tau_mesh = np.meshgrid(r_grid, tau_grid)
-    chi2_grid = np.full(r_mesh.shape, np.inf)
-
-    n_spectra = cl_ee_array.shape[0]
-    n_r = len(r_grid)
-    n_tau = len(tau_grid)
-
-    for i in range(r_mesh.shape[0]):  # tau index
-        for j in range(r_mesh.shape[1]):  # r index
-            spec_idx = i * n_r + j
-            if spec_idx >= n_spectra:
-                continue
-
-            cl_ee_model = np.maximum(cl_ee_array[spec_idx][2: lmax_fit + 1] + noise_cl, 1e-30)
-            cl_bb_model = np.maximum(cl_bb_array[spec_idx][2: lmax_fit + 1] + noise_cl, 1e-30)
-
-            nll_ee = np.sum(n_modes * (np.log(cl_ee_model / cl_ee_obs) + cl_ee_obs / cl_ee_model - 1))
-            nll_bb = np.sum(n_modes * (np.log(cl_bb_model / cl_bb_obs) + cl_bb_obs / cl_bb_model - 1))
-            chi2_grid[i, j] = nll_ee + nll_bb
-
-    # Find best-fit (r, τ)
-    best_flat = np.argmin(chi2_grid)
-    best_tau_idx, best_r_idx = np.unravel_index(best_flat, chi2_grid.shape)
-
-    r_best = float(r_grid[best_r_idx])
-    tau_best = float(tau_grid[best_tau_idx])
-
-    # Convention: return NaN for pct errors; caller computes them from true values.
-    r_pct_error = np.nan
-    tau_pct_error = np.nan
-
-    return {
-        "r_best": r_best,
-        "tau_best": tau_best,
-        "r_pct_error": r_pct_error,
-        "tau_pct_error": tau_pct_error,
-        "chi2_grid": chi2_grid,
-    }
