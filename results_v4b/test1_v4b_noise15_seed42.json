@@ -10,7 +10,7 @@
   "batch_size": 32,
   "lr_schedule": "ReduceLROnPlateau",
   "seed": 42,
-  "cnn_pct_error": 11.096563237778842,
+  "cnn_pct_error": 11.071092776952778,
   "mcmc_pct_error": null,
   "mcmc_time_per_map": null,
   "n_params": 1525665

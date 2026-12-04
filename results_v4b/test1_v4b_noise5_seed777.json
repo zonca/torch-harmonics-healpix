@@ -6,11 +6,11 @@
   "n_train": 100000,
   "n_val": 10000,
   "n_test": 1000,
-  "epochs_reached": 65,
+  "epochs_reached": 60,
   "batch_size": 32,
   "lr_schedule": "ReduceLROnPlateau",
   "seed": 777,
-  "cnn_pct_error": 3.364369495689869,
+  "cnn_pct_error": 3.405487111520022,
   "mcmc_pct_error": null,
   "mcmc_time_per_map": null,
   "n_params": 1525665

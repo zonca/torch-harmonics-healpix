@@ -5,15 +5,15 @@
   "n_train": 100000,
   "n_val": 10000,
   "n_test": 1000,
-  "epochs_reached": 59,
-  "best_val_error": 3.2926264855219416,
+  "epochs_reached": 71,
+  "best_val_error": 3.3310286519785572,
   "batch_size": 32,
   "lr_schedule": "ReduceLROnPlateau",
   "lr_patience": 5,
   "lr_factor": 0.1,
   "early_stopping_patience": 20,
   "seed": 123,
-  "tau_pct_error": 3.415396796001587,
+  "tau_pct_error": 3.4392736134673467,
   "n_params": 6902337,
   "inpaint": false
 }
