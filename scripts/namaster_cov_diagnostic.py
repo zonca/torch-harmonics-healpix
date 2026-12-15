@@ -28,16 +28,50 @@ import healpy as hp
 import pymaster as nmt
 from scipy.optimize import minimize_scalar
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from run_mcmc_namaster_v4 import (  # noqa: E402
-    APO_SIZE_DEG, NLB, build_bands, nmt,
-)
+# The data_generation modules are torch-free, but the package __init__
+# imports torch (healpix_resample); load them by file path so this
+# CPU-only diagnostic runs in a torch-less environment.
+import importlib.util
 
-from torch_harmonics_healpix.data_generation import NSIDE, LMAX, SIGMA_P  # noqa: E402
-from torch_harmonics_healpix.data_generation_test2 import (  # noqa: E402
-    LEP_MIN, LEP_MAX, LBP_MIN, LBP_MAX,
-    generate_polarization_map, create_sky_mask,
+
+def _load_mod(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_SRC = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    "src", "torch_harmonics_healpix",
 )
+_dg = _load_mod("data_generation", os.path.join(_SRC, "data_generation.py"))
+_dg2 = _load_mod("data_generation_test2",
+                 os.path.join(_SRC, "data_generation_test2.py"))
+
+NSIDE, LMAX, SIGMA_P = _dg.NSIDE, _dg.LMAX, _dg.SIGMA_P
+LEP_MIN, LEP_MAX = _dg2.LEP_MIN, _dg2.LEP_MAX
+LBP_MIN, LBP_MAX = _dg2.LBP_MIN, _dg2.LBP_MAX
+generate_polarization_map = _dg2.generate_polarization_map
+create_sky_mask = _dg2.create_sky_mask
+
+# Constants and band layout mirroring run_mcmc_namaster_v4 (kept in sync
+# with that script).
+APO_SIZE_DEG = 5.0
+NLB = 2
+
+
+def build_bands(nside):
+    band_idx, ells = [], []
+    n_bands = (3 * nside + NLB - 1) // NLB
+    for bnd in range(n_bands):
+        band_ells = [NLB * bnd + i for i in range(NLB)
+                     if NLB * bnd + i <= 3 * nside - 1]
+        if 2 <= band_ells[0] < 2 * nside:
+            band_idx.append(bnd)
+            ells.append(band_ells)
+    return band_idx, ells
 
 
 def decouple_bands(q, u, mask_apo, workspace, band_idx):
