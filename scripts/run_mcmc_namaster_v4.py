@@ -21,9 +21,20 @@ pseudo-C_ell treatment on the SAME maps (identical rng sequence):
     (valid for deconvolved bandpowers, which may be negative — unlike
     the exact Wishart likelihood, which requires C_obs > 0).
 
-Fit range: bands whose minimum l is in [2, 2*N_side). The map-generation
-sequence (seed -> parameter draws -> mask -> maps) is identical to
-evaluate_mcmc_test2, so both baselines see the same maps per f_sky.
+Fit range: bins 1..14 (l = 4..31). Bin 0 (l=2,3) is EXCLUDED: at
+NSIDE=16 the purification correction matrix is ill-conditioned at the
+lowest bin and injects O(1) artifacts (EE +214%, BB -678% bias at
+f_sky=0.5; scripts/namaster_bias_probe.py, 300-map ensemble at the
+fixed ell_p=12.5). With bin 0 dropped the deconvolved bandpowers are
+unbiased to <5% in every kept bin at f_sky>=0.2 (peak of the ensemble
+mean recovered at 12.30 vs true 12.5). At f_sky=0.05 the coupling
+matrix itself becomes singular (mask ~6 pixels across): purified
+deconvolution diverges (biases 1e5+) and the estimator is expected to
+fail; we report it as-is.
+
+The map-generation sequence (seed -> parameter draws -> mask -> maps) is
+identical to evaluate_mcmc_test2, so both baselines see the same maps
+per f_sky.
 Run on CPU (Popeye gen partition); requires pymaster.
 
 Usage:
@@ -57,12 +68,15 @@ def build_bands(nside):
     NmtBin.from_nside_linear(nside, NLB) drops l=0,1 (identically zero
     for spin-2 fields): its bin b covers l in [2 + NLB*b, 2 + NLB*b + NLB).
     Verified against NmtBin.get_effective_ells() (nside=16, nlb=2: 23
-    bins, effective ells 2.5, 4.5, ...). We keep bins with
-    min l < 2*nside, excluding the l >= 2*nside aliasing-dominated tail.
+    bins, effective ells 2.5, 4.5, ...). We keep bins 1..(with min l
+    < 2*nside): bin 0 (l=2,3) is dropped — the purification correction
+    is ill-conditioned there at NSIDE=16 (see module docstring and
+    scripts/namaster_bias_probe.py) — and the l >= 2*nside tail is
+    aliasing-dominated.
     """
     band_idx, ells = [], []
     n_bands = (3 * nside - 2 + NLB - 1) // NLB  # bins cover l=2..3*nside-1
-    for b in range(n_bands):
+    for b in range(1, n_bands):                 # start at 1: drop bin 0
         band_ells = [2 + NLB * b + i for i in range(NLB)
                      if 2 + NLB * b + i <= 3 * nside - 1]
         if band_ells[0] < 2 * nside:
@@ -135,8 +149,10 @@ def main():
                        dtype=float)
     print(f"Bands: {len(band_idx)} covering l={ells[0][0]}..{ells[-1][-1]}", flush=True)
 
-    out = {"version": "v4b_namaster", "method": "pseudo-C_l (NaMaster): "
+    out = {"version": "v4b_namaster_v5", "method": "pseudo-C_l (NaMaster): "
            "purify_b=True, C1 apodization 5deg, nlb=2 binning, "
+           "bin 0 (l=2,3) excluded (purification artifact at NSIDE=16, "
+           "see namaster_bias_probe.py), "
            "Efstathiou bandpower chi^2 on band-averaged model",
            "n_maps": args.n_maps, "seed": args.seed,
            "apo_size_deg": APO_SIZE_DEG, "nlb": NLB, "fsky": {}}
