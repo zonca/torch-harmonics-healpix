@@ -129,7 +129,7 @@ def main():
         ell_ep_true = rng.uniform(LEP_MIN, LEP_MAX, args.n_bench).astype(np.float32)
         ell_bp_true = rng.uniform(LBP_MIN, LBP_MAX, args.n_bench).astype(np.float32)
         mask = create_sky_mask(f_sky, nside, rng).astype(np.float32)
-        mask_apo = nmt.mask_apodization(mask, aposize=APO_SIZE_DEG, apptype="C1")
+        mask_apo = nmt.mask_apodization(mask, aposize=APO_SIZE_DEG, apotype="C1")
         f_sky_eff = float(np.mean(mask_apo ** 2))
         f_tmp = nmt.NmtField(mask_apo,
                              [np.zeros(hp.nside2npix(nside))] * 2, purify_b=True)
