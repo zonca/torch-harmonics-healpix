@@ -52,15 +52,20 @@ NLB = 2             # bandpower bin width; nlb=1 deconvolution is unstable
 
 
 def build_bands(nside):
-    """Bands (indices into the decoupled cell array, their ells) with
-    min l in [2, 2*nside): skips l=0,1 (E/B identically zero) and the
-    l >= 2*nside aliasing-dominated tail.
+    """Bands (indices into the decoupled cell array, their ells).
+
+    NmtBin.from_nside_linear(nside, NLB) drops l=0,1 (identically zero
+    for spin-2 fields): its bin b covers l in [2 + NLB*b, 2 + NLB*b + NLB).
+    Verified against NmtBin.get_effective_ells() (nside=16, nlb=2: 23
+    bins, effective ells 2.5, 4.5, ...). We keep bins with
+    min l < 2*nside, excluding the l >= 2*nside aliasing-dominated tail.
     """
     band_idx, ells = [], []
-    n_bands = (3 * nside + NLB - 1) // NLB
+    n_bands = (3 * nside - 2 + NLB - 1) // NLB  # bins cover l=2..3*nside-1
     for b in range(n_bands):
-        band_ells = [NLB * b + i for i in range(NLB) if NLB * b + i <= 3 * nside - 1]
-        if 2 <= band_ells[0] < 2 * nside:
+        band_ells = [2 + NLB * b + i for i in range(NLB)
+                     if 2 + NLB * b + i <= 3 * nside - 1]
+        if band_ells[0] < 2 * nside:
             band_idx.append(b)
             ells.append(band_ells)
     return band_idx, ells
