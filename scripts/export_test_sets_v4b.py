@@ -94,7 +94,8 @@ def _base_attrs(test, consumer, **extra):
         "lmax": LMAX,
         "sigma_p": SIGMA_P,
         "raw_maps_unmasked": True,
-        "note": "maps are raw float64; CNN input is (Q*mask, U*mask, mask) as float32",
+        "note": "maps stored float64 (lossless upcast; Test 1 generator returns float32); "
+                "CNN input is (Q*mask, U*mask, mask) as float32",
     }
     attrs.update({k: v for k, v in extra.items() if v is not None})
     return attrs
@@ -110,12 +111,12 @@ def export_test1(out_dir):
                              seed=CNN_TEST_SEED, cache_maps=True)
         maps = np.stack(ds._cached_maps)          # (n, npix) float64
         labels = ds.ell_p_true
-        # verify: cached == on-the-fly replay (same seeds, sequential rng)
+        # verify: a second cached instantiation reproduces every map
+        # byte-for-byte (the training script consumed exactly this cache)
         ds2 = OnTheFlyDataset(N_TEST, NSIDE, LMAX, SIGMA_P, float(noise),
-                              seed=CNN_TEST_SEED, cache_maps=False)
-        for i in (0, 1, N_TEST // 2, N_TEST - 1):
-            assert np.array_equal(ds2[i][0].numpy(), maps[i]), f"T1 cache mismatch @{i}"
-        assert np.allclose(labels, ds2.ell_p_true)
+                              seed=CNN_TEST_SEED, cache_maps=True)
+        assert np.array_equal(np.stack(ds2._cached_maps), maps), "T1 cache mismatch"
+        assert np.array_equal(ds2.ell_p_true, labels)
         _save(os.path.join(out_dir, f"test1_cnn_noise{noise}.h5"),
               maps=maps, labels=labels, label_name="ell_p",
               attrs=_base_attrs("test1", "CNN (train_test1_v3.py, seed 9999)",
@@ -162,18 +163,21 @@ def export_test2(out_dir):
             q, u = generate_polarization_map(ell_ep[i], ell_bp[i], NSIDE, LMAX,
                                              SIGMA_P, 0.0, rng)
             maps[i, 0], maps[i, 1] = q, u
-        # verify against the real dataset (__getitem__ order == replay order)
+        # verify against the real dataset, iterating it IN ORDER (the
+        # test DataLoader used shuffle=False, so eval consumed exactly
+        # this sequential draw order)
         ds = PolarizationDataset(N_TEST, NSIDE, LMAX, SIGMA_P, 0.0, fsky,
                                  seed=CNN_TEST_SEED, mask=shared_mask)
-        assert np.allclose(ell_ep, ds.ell_ep) and np.allclose(ell_bp, ds.ell_bp)
-        for i in (0, 7, N_TEST // 2, N_TEST - 1):
+        assert np.array_equal(ell_ep, ds.ell_ep) and np.array_equal(ell_bp, ds.ell_bp)
+        for i in range(N_TEST):
             x, y = ds[i]
-            qm = (maps[i, 0] * shared_mask).astype(np.float32)
-            um = (maps[i, 1] * shared_mask).astype(np.float32)
-            assert np.array_equal(x.numpy()[0], qm), f"T2 q mismatch @{i}"
-            assert np.array_equal(x.numpy()[1], um), f"T2 u mismatch @{i}"
-            assert np.array_equal(x.numpy()[2], shared_mask)
-            assert np.allclose(y.numpy(), [ell_ep[i], ell_bp[i]])
+            if i in (0, 7, N_TEST // 2, N_TEST - 1):
+                qm = (maps[i, 0] * shared_mask).astype(np.float32)
+                um = (maps[i, 1] * shared_mask).astype(np.float32)
+                assert np.array_equal(x.numpy()[0], qm), f"T2 q mismatch @{i}"
+                assert np.array_equal(x.numpy()[1], um), f"T2 u mismatch @{i}"
+                assert np.array_equal(x.numpy()[2], shared_mask)
+                assert np.allclose(y.numpy(), [ell_ep[i], ell_bp[i]])
         _save(os.path.join(out_dir, f"test2_cnn_fsky{fsky}.h5"),
               maps=maps, labels=np.stack([ell_ep, ell_bp], axis=1),
               label_name="ell_ep_bp", mask=shared_mask,
@@ -234,13 +238,15 @@ def export_test3(out_dir, camb_fits):
                     mask=shared_mask, camb_spectra=shared_camb)
     assert np.array_equal(spec_idx, ds.spectrum_indices)
     assert np.array_equal(tau_true, ds.tau_values)
-    for i in (0, 3, N_TEST // 2, N_TEST - 1):
+    # iterate IN ORDER (the test DataLoader used shuffle=False)
+    for i in range(N_TEST):
         x, y = ds[i]
-        qm = (maps[i, 0] * shared_mask).astype(np.float32)
-        um = (maps[i, 1] * shared_mask).astype(np.float32)
-        assert np.array_equal(x.numpy()[0], qm), f"T3 q mismatch @{i}"
-        assert np.array_equal(x.numpy()[1], um), f"T3 u mismatch @{i}"
-        assert np.allclose(y.numpy()[0], tau_true[i])
+        if i in (0, 3, N_TEST // 2, N_TEST - 1):
+            qm = (maps[i, 0] * shared_mask).astype(np.float32)
+            um = (maps[i, 1] * shared_mask).astype(np.float32)
+            assert np.array_equal(x.numpy()[0], qm), f"T3 q mismatch @{i}"
+            assert np.array_equal(x.numpy()[1], um), f"T3 u mismatch @{i}"
+            assert np.allclose(y.numpy()[0], tau_true[i])
     _save(os.path.join(out_dir, "test3_cnn.h5"),
           maps=maps, labels=np.stack([tau_true, spec_idx.astype(np.int64)], axis=1),
           label_name="tau_spectrum_index", mask=shared_mask,
