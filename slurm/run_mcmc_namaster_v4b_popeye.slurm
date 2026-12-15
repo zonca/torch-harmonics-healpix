@@ -16,10 +16,12 @@
 set -e
 export PYTHONUNBUFFERED=1
 
-# pymaster 3.0.1 was pip-installed into the venv with the system cfitsio
-# module loaded at build time; load it at runtime too for the shared lib.
-source /etc/profile.d/modules.sh
-module load cfitsio/4.5.0
+# pymaster lives in the micromamba env `namaster` (pymaster 3.0,
+# healpy 1.20.1, conda-forge cfitsio — no cfitsio module needed).
+# The package imports torch-free since the data-generation lazy-import
+# change, so PYTHONPATH=src suffices (no torch in this env).
+export PATH=/mnt/home/azonca/micromamba/envs/namaster/bin:$PATH
+export PYTHONPATH=/mnt/home/azonca/torch-harmonics-healpix/src
 
 cd /mnt/home/azonca/torch-harmonics-healpix
 mkdir -p results_v4b
@@ -27,11 +29,8 @@ mkdir -p results_v4b
 echo "=== Node info ==="
 hostname; date
 
-echo "=== Activating venv ==="
-source ~/torch-hh-v4-venv/bin/activate
-
-echo "=== pymaster check ==="
-python3 -c "import pymaster; print('pymaster', pymaster.__version__)"
+echo "=== pymaster env ==="
+python3 -c "import pymaster, healpy, numpy, scipy; print('pymaster', pymaster.__version__, 'healpy', healpy.__version__)"
 
 python3 scripts/run_mcmc_namaster_v4.py \
     --n_maps 1000 \

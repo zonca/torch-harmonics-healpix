@@ -4,7 +4,9 @@ from typing import Any
 
 __version__ = "0.1.0"
 
-from .healpix_resample import HealpixToEquiangular, EquiangularToHealpix
+# Torch-dependent imports are lazy so that torch-free consumers (the
+# classical baselines, the NaMaster pipeline, dataset exports) can import
+# the data-generation and MCMC modules without torch installed.
 from .data_generation import generate_power_spectrum, generate_map, generate_dataset
 from .data_generation_test2 import (
     generate_polarization_power_spectra,
@@ -21,6 +23,9 @@ from .mcmc_baselines_test2_3 import (
 
 # Model imports are lazy to avoid requiring torch-harmonics for basic usage
 def __getattr__(name: str) -> Any:
+    if name in ("HealpixToEquiangular", "EquiangularToHealpix"):
+        from . import healpix_resample
+        return getattr(healpix_resample, name)
     if name == "SpectralCNN":
         from .models import SpectralCNN
         return SpectralCNN
