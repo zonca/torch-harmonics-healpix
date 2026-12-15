@@ -1,0 +1,18 @@
+{
+  "version": "v4b_namaster_v5",
+  "method": "pseudo-C_l (NaMaster): purify_b=True, C1 apodization 5deg, nlb=2 binning, bin 0 (l=2,3) excluded (purification artifact at NSIDE=16, see namaster_bias_probe.py), Efstathiou bandpower chi^2 on band-averaged model",
+  "n_maps": 5000,
+  "seed": 42,
+  "apo_size_deg": 5.0,
+  "nlb": 2,
+  "fsky": {
+    "0.5": {
+      "ep_pct_error": 18.481815160145594,
+      "bp_pct_error": 20.01851278523375,
+      "ep_median_pct_error": 4.835364819907889,
+      "bp_median_pct_error": 10.612062598879561,
+      "time_per_map": 0.015084191751480102,
+      "f_sky_eff": 0.4926956105587011
+    }
+  }
+}
