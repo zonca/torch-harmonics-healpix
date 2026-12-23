@@ -22,6 +22,7 @@ Maps are synthesized as Y sqrt(C_l) g with the dense healpy basis of
 
 import argparse
 import fcntl
+import functools
 import json
 import os
 import subprocess
@@ -37,6 +38,8 @@ from torch_harmonics_healpix.harmonic_basis import scalar_basis, spin2_basis
 
 NSIDE, LMAX, SIGMA_P = 16, 47, 5.0
 ARCHS = ("spectral", "nnhealpix", "spin2", "mlpcl")
+# minutes to build on a busy node, and needed by the simulator, the check of the maps, and the regression
+spin2_basis = functools.lru_cache(maxsize=1)(spin2_basis)
 
 
 def shared_mask(f_sky):
