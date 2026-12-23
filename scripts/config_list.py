@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Print the control-campaign configurations, one train_controls.py argument line each."""
+import sys
+
+FSKY, SEEDS = ("1.0", "0.5", "0.2", "0.1", "0.05"), (42, 123, 777)
+R = ("fixed", "fresh")
+
+
+def t(test, arch, regime, fsky="1.0", noise="0"):
+    return [f"--test {test} --arch {arch} --regime {regime} --f_sky {fsky} --noise {noise} --seed {s}"
+            for s in SEEDS]
+
+
+def gpu():
+    out = [t(2, "spectral", "fixed", f) for f in FSKY]
+    out += [t(2, "spin2", r, f) for r in ("fresh", "fixed") for f in FSKY]
+    out += [t(3, a, r) for a in ("spectral", "spin2") for r in R]
+    out += [t(2, a, "fixed", f, "5") for a in ("spectral", "spin2") for f in ("1.0", "0.1")]
+    out += [t(1, "spectral", "fixed", noise=n) for n in ("0", "5", "10", "15")]
+    return out
+
+
+def cpu():
+    out = [t(2, "nnhealpix", r, f) for r in R for f in FSKY]
+    out += [t(1, "nnhealpix", r, noise=n) for r in R for n in ("0", "5", "10", "15")]
+    out += [t(3, "nnhealpix", r) for r in R]
+    out += [t(2, "nnhealpix", "fixed", f, "5") for f in ("1.0", "0.1")]
+    return out
+
+
+def mlp():
+    out = [t(2, "mlpcl", r, f) for r in R for f in FSKY] + [t(3, "mlpcl", r) for r in R]
+    out += [t(1, "mlpcl", "fixed", noise=n) for n in ("0", "5", "10", "15")]
+    out += [t(2, "mlpcl", "fixed", f, "5") for f in ("1.0", "0.1")]
+    return out
+
+
+if __name__ == "__main__":
+    print("\n".join(line for block in globals()[sys.argv[1]]() for line in block))
