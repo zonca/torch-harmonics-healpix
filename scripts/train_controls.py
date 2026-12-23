@@ -29,7 +29,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from torch_harmonics_healpix.data_generation_test2 import create_sky_mask
+from torch_harmonics_healpix.data_generation_test2 import add_test_noise, create_sky_mask
 from torch_harmonics_healpix.harmonic_basis import scalar_basis, spin2_basis
 
 NSIDE, LMAX, SIGMA_P = 16, 47, 5.0
@@ -141,6 +141,7 @@ class WithMaskChannel(nn.Module):
 
 
 def build(arch, sim, f_sky, n_out):
+    """Network of the paper for this architecture and test; input is the masked maps."""
     if arch == "nnhealpix":
         from torch_harmonics_healpix.models.nnhealpix import NNhealpixCNN
         return NNhealpixCNN(NSIDE, in_channels=1 if sim.test == 1 else 2, out_channels=n_out)
@@ -162,6 +163,7 @@ def build(arch, sim, f_sky, n_out):
 
 
 def load_test(sim, test, noise, f_sky, root):
+    """Archived test maps (masked, on the device of ``sim``) and their true parameters."""
     if test == 1:
         name, key = f"test1_cnn_noise{noise:g}.h5", "ell_p"
     elif test == 2:
@@ -174,25 +176,25 @@ def load_test(sim, test, noise, f_sky, root):
             assert np.array_equal(h["mask"][:] > 0, sim.mask.cpu().numpy() > 0)
     lab = lab[:, :1] if test == 3 else lab.reshape(len(m), -1)
     if test == 2 and noise > 0:
-        m = m + noise * np.random.default_rng(2026).standard_normal(m.shape).astype(np.float32)
+        m = add_test_noise(m, noise)
     x = torch.from_numpy(m.reshape(len(m), -1, 3072)).to(sim.device) * sim.mask
     return x, lab.astype(float)
 
 
 def main():
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
     p.add_argument("--arch", required=True, choices=ARCHS)
     p.add_argument("--regime", required=True, choices=("fixed", "fresh"))
     p.add_argument("--f_sky", type=float, default=1.0)
-    p.add_argument("--noise", type=float, default=0.0)
-    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--noise", type=float, default=0.0, help="white noise rms per pixel")
+    p.add_argument("--seed", type=int, default=42, help="initialization, labels, and training maps")
     p.add_argument("--n_train", type=int, default=100000)
     p.add_argument("--n_val", type=int, default=10000)
     p.add_argument("--max_epochs", type=int, default=150)
     p.add_argument("--batch", type=int, default=32)
-    p.add_argument("--test_sets", required=True)
-    p.add_argument("--outdir", required=True)
+    p.add_argument("--test_sets", required=True, help="directory of the archived test sets (Zenodo 25252749)")
+    p.add_argument("--outdir", required=True, help="results, checkpoints, and lock files")
     a = p.parse_args()
 
     tag = f"t{a.test}_{a.arch}_{a.regime}_fsky{a.f_sky:g}_noise{a.noise:g}_seed{a.seed}"

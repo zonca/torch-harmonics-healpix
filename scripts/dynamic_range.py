@@ -17,10 +17,12 @@ OMEGA = 4 * np.pi / 3072
 
 
 def cl(p):
+    """Benchmark spectrum on ``ell``, one column per peak position p."""
     return np.exp(-(ell[:, None] - np.atleast_1d(p)) ** 2 / 50) + 1e-5
 
 
 def error(sigma, n=4000, seed=0):
+    """Mean fractional error (%) of the posterior mean for white noise ``sigma`` per pixel, and its standard error."""
     rng, g = np.random.default_rng(seed), np.linspace(5, 20, 1501)
     t = rng.uniform(5, 20, n)
     c = (cl(t) + sigma**2 * OMEGA) * rng.chisquare(nm[:, None], (len(ell), n)) / nm[:, None]
@@ -32,6 +34,7 @@ def error(sigma, n=4000, seed=0):
 
 
 def fisher_share(p, levels=(1e-1, 1e-2, 1e-3, 1e-4)):
+    """Share of the noiseless Fisher information on p from multipoles with C_l below each level."""
     c = cl(p)[:, 0]
     f = nm / 2 * ((c - 1e-5) * (ell - p) / 25 / c) ** 2
     return {str(x): float(f[c < x].sum() / f.sum()) for x in levels}

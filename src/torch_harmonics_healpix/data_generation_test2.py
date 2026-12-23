@@ -164,6 +164,28 @@ def create_sky_mask(
     return mask
 
 
+def add_test_noise(maps: np.ndarray, noise_std: float, seed: int = 2026) -> np.ndarray:
+    """Add the white noise of the noisy Test 2 configurations to the archived maps.
+
+    The archived Test 2 maps are noiseless.  Every estimator must see the same noisy
+    maps for the paired comparisons to hold, so the realization is fixed by ``seed``
+    and all scripts call this function.
+
+    Args:
+        maps: Unmasked maps, shape (n_maps, 2, npix).
+        noise_std: Noise rms per pixel in Q and U; 0 returns the maps unchanged.
+        seed: Seed of the noise realization.
+
+    Returns:
+        Array of the same shape and precision as ``maps``.
+    """
+    if noise_std == 0:
+        return maps
+    noise = np.random.default_rng(seed).standard_normal(maps.shape).astype(np.float32)
+    noisy: np.ndarray = maps + noise_std * noise
+    return noisy
+
+
 def generate_test2_dataset(
     n_maps: int,
     nside: int = NSIDE,

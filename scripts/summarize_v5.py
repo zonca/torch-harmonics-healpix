@@ -26,10 +26,12 @@ RNG = np.random.default_rng(0)
 
 
 def pct(est, true):
+    """Absolute fractional error in per cent."""
     return 100 * np.abs(est - true) / true
 
 
 def stats(est, true):
+    """Error statistics of one estimator on one test set; arrays are [maps, parameters]."""
     e = pct(est, true)
     slope = [float(np.polyfit(true[:, k], est[:, k], 1)[0]) for k in range(true.shape[1])]
     return dict(err=float(e.mean()), per_par=e.mean(0).tolist(), median=float(np.median(e)),

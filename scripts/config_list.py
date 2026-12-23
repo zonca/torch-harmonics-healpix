@@ -1,5 +1,15 @@
 #!/usr/bin/env python3
-"""Print the control-campaign configurations, one train_controls.py argument line each."""
+"""Print the control-campaign configurations, one train_controls.py argument line each.
+
+Usage: python scripts/config_list.py {gpu,cpu,mlp}
+
+  gpu   SpectralCNN and its spin-2 variant
+  cpu   NNhealpix re-implementation
+  mlp   regression on the pseudo-spectra
+
+SpectralCNN on fresh maps is the released v4b campaign and is not repeated, except
+at f_sky = 0.1, where it checks train_controls.py against that campaign.
+"""
 import sys
 
 FSKY, SEEDS = ("1.0", "0.5", "0.2", "0.1", "0.05"), (42, 123, 777)
@@ -7,6 +17,7 @@ R = ("fixed", "fresh")
 
 
 def t(test, arch, regime, fsky="1.0", noise="0"):
+    """Argument lines of one configuration, one per seed."""
     return [f"--test {test} --arch {arch} --regime {regime} --f_sky {fsky} --noise {noise} --seed {s}"
             for s in SEEDS]
 

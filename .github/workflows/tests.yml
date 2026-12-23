@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, aa-revision]
   pull_request:
 
 jobs:
@@ -42,3 +42,23 @@ jobs:
 
       - name: Run test suite
         run: python -m pytest tests/ --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
+
+  pseudo-spectra:
+    # NaMaster has no wheels, so its tests run in a conda environment without torch.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-name: nmt
+          create-args: -c conda-forge python=3.12 namaster healpy h5py astropy scipy pytest
+
+      - name: Run NaMaster tests
+        run: |
+          python -c "import pymaster; print('pymaster', pymaster.__version__)"
+          PYTHONPATH=src python -m pytest tests/test_pseudo_spectra.py

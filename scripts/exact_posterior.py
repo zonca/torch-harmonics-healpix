@@ -15,7 +15,8 @@ trained with an MSE loss can do on average.
 ln L is evaluated on Chebyshev nodes and interpolated (it is analytic in the
 peak positions).  Noiseless band-limited maps have more pixels than degrees of
 freedom, so S is regularized with white noise of rms ``--reg`` added to BOTH
-the maps and the covariance; it is ~400 times below the faintest signal modes.
+the maps and the covariance; it is about 500 times below the rms of the faintest
+signal modes.
 """
 
 import argparse
@@ -27,34 +28,43 @@ import h5py
 import numpy as np
 from scipy.linalg import solve_triangular
 
+from torch_harmonics_healpix.data_generation_test2 import add_test_noise
 from torch_harmonics_healpix.harmonic_basis import scalar_basis, spin2_basis
 
 NSIDE, LMAX, SIGMA_P = 16, 47, 5.0
 
 
 def peak(ell, p):
+    """Benchmark spectrum C_l with its peak at multipole p."""
     return np.exp(-(ell - p) ** 2 / (2 * SIGMA_P**2)) + 1e-5
 
 
 def lnl_nodes(S, X):
+    """Gaussian ln L, up to a constant, of the columns of X for the pixel covariance S."""
     c = np.linalg.cholesky(S)
     w = solve_triangular(c, X, lower=True, check_finite=False)
     return -0.5 * (w**2).sum(0) - np.log(np.diag(c)).sum()
 
 
 def nodes(K, lo=5.0, hi=20.0):
+    """K Chebyshev nodes, on [-1, 1] and mapped to [lo, hi]."""
     x = np.cos(np.pi * (np.arange(K) + 0.5) / K)
     return x, 0.5 * (lo + hi) + 0.5 * (hi - lo) * x
 
 
 def interp(x, g, lo=5.0, hi=20.0):
+    """Matrix from function values at the Chebyshev nodes x to values on the grid g in [lo, hi]."""
     K = len(x)
     V = np.polynomial.chebyshev.chebvander
     return V((2 * g - lo - hi) / (hi - lo), K - 1) @ np.linalg.inv(V(x, K - 1))
 
 
 def summarize(P, g):
-    """Posterior mean, sd, and the minimizer of the mean fractional error."""
+    """Posterior mean, sd, and the minimizer of the mean fractional error.
+
+    P is the unnormalized posterior on the grid g.  The last value is the median of
+    P / g, which minimizes the expected |est - true| / true quoted in the paper.
+    """
     P = P / P.sum()
     m = P @ g
     c = np.cumsum(P / g)
@@ -62,12 +72,12 @@ def summarize(P, g):
 
 
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--test", type=int, required=True)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
     p.add_argument("--f_sky", type=float, default=1.0)
-    p.add_argument("--noise", type=float, default=0.0)
-    p.add_argument("--K", type=int, default=20)
-    p.add_argument("--reg", type=float, default=1e-4)
+    p.add_argument("--noise", type=float, default=0.0, help="white noise rms per pixel")
+    p.add_argument("--K", type=int, default=20, help="Chebyshev nodes per parameter; the paper uses 32")
+    p.add_argument("--reg", type=float, default=1e-4, help="rms of the regularizing white noise")
     p.add_argument("--test_sets", required=True)
     p.add_argument("--outdir", required=True)
     a = p.parse_args()
@@ -89,8 +99,7 @@ def main():
     elif a.test == 2:
         with h5py.File(f"{a.test_sets}/test2_cnn_fsky{a.f_sky}.h5") as h:
             d, truth, mask = h["maps"][:], h["ell_ep_bp"][:].astype(float), h["mask"][:] > 0
-        if a.noise > 0:  # same noise realization as scripts/train_controls.py
-            d = d + a.noise * np.random.default_rng(2026).standard_normal(d.shape).astype(np.float32)
+        d = add_test_noise(d, a.noise)
         obs = np.where(np.r_[mask, mask])[0]
         X = d.reshape(len(d), -1).T[obs]
         X = X + a.reg * rng.standard_normal(X.shape)
