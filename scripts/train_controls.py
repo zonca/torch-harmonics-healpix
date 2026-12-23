@@ -19,6 +19,7 @@ Maps are synthesized as Y sqrt(C_l) g with the dense healpy basis of
 """
 
 import argparse
+import fcntl
 import json
 import os
 import time
@@ -195,6 +196,16 @@ def main():
     os.makedirs(a.outdir, exist_ok=True)
     if os.path.exists(out):
         print("done already:", tag)
+        return
+    # one process per configuration across all jobs; the lock dies with the process
+    lock = open(os.path.join(a.outdir, "lock_" + tag), "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("running elsewhere:", tag)
+        return
+    if a.arch == "mlpcl" and os.path.exists(ckpt) and time.time() - os.path.getmtime(ckpt) < 900:
+        print("active checkpoint from a job without lock:", tag)
         return
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     sim = Simulator(a.test, a.noise, a.f_sky, os.path.join(a.test_sets, "test3_tau_grid.fits"), dev)

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Collect every number of the revised paper into results_v5/summary.json.
+
+Inputs (per-map predictions, so that all statistics are paired):
+  results_v5/pred/t*_pred.npz   networks: scripts/train_controls.py, eval_v4b_weights.py
+  results_v5/exact/*.npz        exact posterior: scripts/exact_posterior.py
+  results_v5/nmt/*.json         pseudo-C_l fits: scripts/calibrated_pseudo_cl.py
+
+Error metric: mean over maps (and over E and B in Test 2) of |est - true| / true
+in per cent.  "seed" is the standard deviation over training seeds, "sem" the
+standard error of the mean from the finite test set, "bias" the mean signed
+fractional error, "vs_exact" the ratio to the exact posterior mean.  Paired
+comparisons bootstrap the test maps, averaging over seeds first.
+"""
+
+import glob
+import json
+import os
+import re
+import sys
+
+import numpy as np
+
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "results_v5"
+RNG = np.random.default_rng(0)
+
+
+def pct(est, true):
+    return 100 * np.abs(est - true) / true
+
+
+def stats(est, true):
+    e = pct(est, true)
+    slope = [float(np.polyfit(true[:, k], est[:, k], 1)[0]) for k in range(true.shape[1])]
+    return dict(err=float(e.mean()), per_par=e.mean(0).tolist(), median=float(np.median(e)),
+                sem=float(e.mean(1).std(ddof=1) / len(e) ** 0.5),
+                bias=float((100 * (est - true) / true).mean()),
+                rms=float(np.sqrt((((est - true) / true) ** 2).mean()) * 100), slope=slope)
+
+
+def main():
+    exact = {}
+    for f in glob.glob(f"{ROOT}/exact/*.npz"):
+        m = re.search(r"exact_t(\d)_fsky([\d.]+)_noise([\d.]+)_K(\d+)_reg([\de.-]+)\.npz", f)
+        if float(m[5]) != 1e-4:
+            continue
+        key = f"t{m[1]}_fsky{m[2]}_noise{m[3]}"
+        if key not in exact or int(m[4]) > exact[key][0]:
+            exact[key] = (int(m[4]), np.load(f))
+    out = {"exact": {}, "net": {}, "paired": {}, "nmt": {}}
+    for k, (K, z) in sorted(exact.items()):
+        pull = (z["mean"] - z["truth"]) / z["sd"]
+        out["exact"][k] = dict(stats(z["mean"], z["truth"]), K=K, pull_std=pull.std(0).tolist())
+
+    runs: dict = {}
+    for f in sorted(glob.glob(f"{ROOT}/pred/*_pred.npz")):
+        m = re.match(r"(t\d)_([a-z0-9]+)_([a-z0-9]+)_(fsky[\d.]+_noise[\d.]+)_seed(\d+)_pred", os.path.basename(f))
+        z = np.load(f)
+        runs.setdefault((m[1], m[4], m[2], m[3]), []).append((int(m[5]), z["test_pred"], z["test_true"]))
+    per_map: dict = {}
+    for (t, cfg, arch, regime), r in runs.items():
+        true = r[0][2]
+        s = [stats(q, true) for _, q, _ in r]
+        errs = [x["err"] for x in s]
+        key = f"{t}_{cfg}"
+        d = dict(err=float(np.mean(errs)), seed=float(np.std(errs, ddof=1)) if len(errs) > 1 else None,
+                 n_seeds=len(errs), per_par=np.mean([x["per_par"] for x in s], 0).tolist(),
+                 per_par_seed=np.std([x["per_par"] for x in s], 0, ddof=1).tolist() if len(errs) > 1 else None,
+                 median=float(np.mean([x["median"] for x in s])), sem=float(np.mean([x["sem"] for x in s])),
+                 bias=float(np.mean([x["bias"] for x in s])), rms=float(np.mean([x["rms"] for x in s])),
+                 slope=np.mean([x["slope"] for x in s], 0).tolist())
+        e = np.mean([pct(q, true).mean(1) for _, q, _ in r], 0)
+        per_map.setdefault(key, {})[f"{arch}_{regime}"] = e
+        if key in exact:
+            z = exact[key][1]
+            assert np.allclose(z["truth"], true, atol=1e-5)
+            per_map[key]["exact"] = pct(z["mean"], z["truth"]).mean(1)
+            d["vs_exact"] = d["err"] / out["exact"][key]["err"]
+            # scatter of the network around the exact posterior mean, and its share of the total
+            d["rms_about_exact"] = float(np.mean([np.sqrt((((q - z["mean"]) / true) ** 2).mean()) * 100 for _, q, _ in r]))
+        out["net"].setdefault(key, {})[f"{arch}_{regime}"] = d
+
+    for key, v in per_map.items():
+        names = sorted(v)
+        n = len(v[names[0]])
+        idx = RNG.integers(0, n, size=(4000, n))
+        boot = {a: v[a][idx].mean(1) for a in names}
+        out["paired"][key] = {
+            f"{a}/{b}": [float(v[a].mean() / v[b].mean())] + np.percentile(boot[a] / boot[b], [2.5, 97.5]).tolist()
+            for a in names for b in names if a != b}
+
+    for f in sorted(glob.glob(f"{ROOT}/nmt/*.json")):
+        with open(f) as h:
+            j = json.load(h)
+        out["nmt"][os.path.basename(f)[4:-5]] = {
+            "v4b": float(np.mean(j["pct_v4b"])), "lnvar": float(np.mean(j["pct_+lnVar"])),
+            "calibrated": float(np.mean(j["pct_calibrated"])), "calibrated_par": j["pct_calibrated"],
+            "pull_std": j["pull_std"], "rms_ratio": j["rms_ratio"], "mean_bias": j["mean_bias"]}
+    with open(f"{ROOT}/summary.json", "w") as f:
+        json.dump(out, f, indent=1, sort_keys=True)
+    for key in sorted(out["net"]):
+        ex = out["exact"].get(key, {}).get("err")
+        print(f"{key}  exact {ex:.2f}" if ex else key)
+        for a, d in sorted(out["net"][key].items(), key=lambda q: q[1]["err"]):
+            print(f"   {a:20s} {d['err']:6.2f} +- {d['seed'] or 0:.2f}  sem {d['sem']:.2f}  bias {d['bias']:+.2f}  "
+                  f"slope {np.round(d['slope'], 3)}  x{d.get('vs_exact', float('nan')):.2f} (n={d['n_seeds']})")
+    for k, d in out["nmt"].items():
+        print(f"nmt {k}: v4b {d['v4b']:.1f} +lnVar {d['lnvar']:.1f} calibrated {d['calibrated']:.2f} pull {np.round(d['pull_std'], 2)}")
+
+
+if __name__ == "__main__":
+    main()
