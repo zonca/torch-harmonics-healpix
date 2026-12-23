@@ -40,6 +40,29 @@ def stats(est, true):
                 rms=float(np.sqrt((((est - true) / true) ** 2).mean()) * 100), slope=slope)
 
 
+def final_fits(nmt):
+    """The forward-modeled (coupled, purified) fit quoted for each Test 2 configuration.
+
+    It is the one with the most Chebyshev nodes.  "change" is the difference in error, in
+    percentage points, from the next coarser run, the measure of convergence.  When the
+    nodes are too few the interpolated likelihood oscillates and the pulls explode, so
+    fits with a pull rms above 2 are left out.
+    """
+    runs: dict = {}
+    for k, v in nmt.items():
+        m = re.fullmatch(r"fsky([\d.]+)(?:_noise([\d.]+))?_K(\d+)_apo5_coupled", k)
+        if m:
+            runs.setdefault(f"t2_fsky{m[1]}_noise{m[2] or 0}", []).append((int(m[3]), v))
+    out = {}
+    for cfg, r in runs.items():
+        r = sorted((q for q in r if max(q[1]["pull_std"]) < 2), key=lambda q: q[0])
+        if r:
+            out[cfg] = dict(K=r[-1][0], err=r[-1][1]["calibrated"], standard=r[-1][1]["v4b"],
+                            pull_std=r[-1][1]["pull_std"],
+                            change=r[-1][1]["calibrated"] - r[-2][1]["calibrated"] if len(r) > 1 else None)
+    return out
+
+
 def main():
     exact, reg = {}, {}
     for f in glob.glob(f"{ROOT}/exact/*.npz"):
@@ -106,6 +129,7 @@ def main():
             "v4b": float(np.mean(j["pct_v4b"])), "lnvar": float(np.mean(j["pct_+lnVar"])),
             "calibrated": float(np.mean(j["pct_calibrated"])), "calibrated_par": j["pct_calibrated"],
             "pull_std": j["pull_std"], "rms_ratio": j["rms_ratio"], "mean_bias": j["mean_bias"]}
+    out["fit"] = final_fits(out["nmt"])
     with open(f"{ROOT}/summary.json", "w") as f:
         json.dump(out, f, indent=1, sort_keys=True)
     for key in sorted(out["net"]):
@@ -114,6 +138,8 @@ def main():
         for a, d in sorted(out["net"][key].items(), key=lambda q: q[1]["err"]):
             print(f"   {a:20s} {d['err']:6.2f} +- {d['seed'] or 0:.2f}  sem {d['sem']:.2f}  bias {d['bias']:+.2f}  "
                   f"slope {np.round(d['slope'], 3)}  x{d.get('vs_exact', float('nan')):.2f} (n={d['n_seeds']})")
+    for k, d in sorted(out["fit"].items()):
+        print(f"fit {k}: {d['err']:.2f} (K={d['K']}, change {d['change'] if d['change'] is None else round(d['change'], 3)})")
     for k, d in out["nmt"].items():
         print(f"nmt {k}: v4b {d['v4b']:.1f} +lnVar {d['lnvar']:.1f} calibrated {d['calibrated']:.2f} pull {np.round(d['pull_std'], 2)}")
 

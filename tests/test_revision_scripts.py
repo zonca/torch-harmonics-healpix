@@ -325,6 +325,18 @@ def test_summary_statistics(tmp_path, monkeypatch):
     assert s["extra"]["MedianDiff"] == "0.50"
 
 
+def test_quoted_fit_is_the_finest_valid_one_of_the_same_configuration():
+    fit = load_script("summarize_v5").final_fits
+    v = lambda err, pull: dict(calibrated=err, v4b=40.0, pull_std=[1.1, pull])
+    r = fit({"fsky0.1_K8_apo5_coupled": v(5.0, 1.3), "fsky0.1_K20_apo5_coupled": v(4.5, 1.2),
+             "fsky0.1_K24_apo5_coupled": v(9.0, 1e18), "fsky0.1_K30_apo5": v(8.0, 1.0),
+             "fsky0.1_K30_apo5_nopurify_coupled": v(3.0, 1.0), "fsky0.1_noise5_K16_apo5_coupled": v(9.4, 1.2)})
+    assert set(r) == {"t2_fsky0.1_noise0", "t2_fsky0.1_noise5"}
+    a = r["t2_fsky0.1_noise0"]
+    assert (a["K"], a["err"], a["change"]) == (20, 4.5, -0.5)
+    assert r["t2_fsky0.1_noise5"]["err"] == 9.4 and r["t2_fsky0.1_noise5"]["change"] is None
+
+
 def test_dynamic_range():
     mod = load_script("dynamic_range")
     # agrees with the exact pixel posterior of Test 1 at sigma_n = 5 (2.36%), and noise only hurts

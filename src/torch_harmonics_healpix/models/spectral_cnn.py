@@ -279,10 +279,10 @@ class SpectralCNN(nn.Module):
         x = x.mean(dim=(-2, -1))
 
         # FC head → [batch, out_channels]
-        x = self.fc(x)
+        out: torch.Tensor = self.fc(x)
 
         # For single-output, squeeze last dim
         if self.out_channels == 1:
-            x = x.squeeze(-1)
+            out = out.squeeze(-1)
 
-        return x
+        return out
