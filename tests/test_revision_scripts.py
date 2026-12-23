@@ -56,18 +56,19 @@ def test_sets(tmp_path_factory):
         with h5py.File(root / f"test2_cnn_fsky{f}.h5", "w") as h:
             h["maps"], h["ell_ep_bp"] = maps, lab
             h["mask"] = create_sky_mask(f, 16, np.random.default_rng(0)).astype(np.float32)
-    # toy tau spectra: an amplitude tau^2 at low l on top of a fixed spectrum
+    # toy tau spectra: an amplitude tau^2 at low l on top of a fixed spectrum, and faint B modes
     from astropy.io import fits
     ell, tau = np.arange(48), rng.uniform(0.03, 0.08, 300)
     cl = np.where(ell > 1, 1e-3 / np.maximum(ell, 1.0) ** 2 + (tau[:, None] / 0.05) ** 2 * np.exp(-ell / 4), 0)
+    bb = np.where(ell > 1, 1e-4 / np.maximum(ell, 1.0), 0) * np.ones_like(cl)
     idx = rng.integers(0, len(tau), 60)
     zero = np.zeros(48)
     with h5py.File(root / "test3_cnn.h5", "w") as h:
-        h["maps"] = np.array([hp.synfast([zero, cl[i], zero, zero], 16, lmax=47, new=True)[1:] for i in idx])
+        h["maps"] = np.array([hp.synfast([zero, cl[i], bb[i], zero], 16, lmax=47, new=True)[1:] for i in idx])
         h["tau_spectrum_index"] = np.stack([tau[idx], idx], 1)
         h["mask"] = np.ones(3072, np.float32)
     fits.HDUList([fits.PrimaryHDU(), fits.ImageHDU(tau, name="TAU_VALUES"), fits.ImageHDU(cl, name="CL_EE"),
-                  fits.ImageHDU(0 * cl, name="CL_BB")]).writeto(root / "test3_tau_grid.fits")
+                  fits.ImageHDU(bb, name="CL_BB")]).writeto(root / "test3_tau_grid.fits")
     return root
 
 
@@ -166,6 +167,19 @@ def test_simulator_reproduces_the_input_spectra(controls, noise):
     # total variance per pixel: signal plus white noise
     signal = sum(((2 * q + 1) * (np.exp(-(q - p) ** 2 / 50) + 1e-5))[2:].sum() for p in (8, 15)) / (8 * np.pi)
     assert (x**2).mean() == pytest.approx(signal + noise**2, rel=0.02)
+
+
+def test_simulated_and_archived_tau_maps_have_the_same_spectra(controls, test_sets):
+    """The archived maps contain faint B modes; training maps without them bias the networks."""
+    import torch
+    sim = controls.Simulator(3, 0, 1.0, test_sets / "test3_tau_grid.fits", torch.device("cpu"))
+    with h5py.File(test_sets / "test3_cnn.h5") as h:
+        x, idx = torch.tensor(h["maps"][:], dtype=torch.float32), h["tau_spectrum_index"][:, 1].astype(int)
+    f, n = controls.PseudoClMLP(sim, 1).features, 5
+    y = torch.cat([sim.maps(None, idx, torch.Generator().manual_seed(s)) for s in range(n)])
+    a, b = f(x).numpy(), f(y).numpy().reshape(n, len(x), -1)
+    z = (a - b.mean(0)).mean(0) / (b.std(0, ddof=1).mean(0) * ((1 + 1 / n) / len(x)) ** 0.5)
+    assert np.abs(z).max() < 5 and z.std() < 1.5
 
 
 def test_simulator_applies_the_shared_mask(controls):
@@ -323,6 +337,16 @@ def test_summary_statistics(tmp_path, monkeypatch):
     assert d["bias"] == pytest.approx(4) and d["vs_exact"] == pytest.approx(2)
     assert s["paired"][f"t2_{tag}"]["nnhealpix_fixed/exact"] == pytest.approx([2, 2, 2])
     assert s["extra"]["MedianDiff"] == "0.50"
+
+
+def test_mismatched_validation_and_test_maps_are_flagged():
+    pull = load_script("summarize_v5").val_test_pull
+    rng = np.random.default_rng(0)
+    true = rng.uniform(5, 20, (4000, 1))
+    v = lambda s: true * (1 + s * rng.standard_normal(true.shape))
+    same = pull(dict(val_pred=v(0.03), val_true=true, test_pred=v(0.03)[:1000], test_true=true[:1000]))
+    worse = pull(dict(val_pred=v(0.03), val_true=true, test_pred=v(0.04)[:1000], test_true=true[:1000]))
+    assert abs(same) < 4 < worse
 
 
 def test_quoted_fit_is_the_finest_valid_one_of_the_same_configuration():

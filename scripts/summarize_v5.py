@@ -40,6 +40,16 @@ def stats(est, true):
                 rms=float(np.sqrt((((est - true) / true) ** 2).mean()) * 100), slope=slope)
 
 
+def val_test_pull(z):
+    """Test minus validation error over its standard error.
+
+    Validation maps are simulated during training and test maps are archived.  A large
+    value means that the two sets do not follow the same distribution.
+    """
+    v, t = (pct(z[f"{k}_pred"], z[f"{k}_true"]).mean(1) for k in ("val", "test"))
+    return float((t.mean() - v.mean()) / np.hypot(v.std() / len(v) ** 0.5, t.std() / len(t) ** 0.5))
+
+
 def final_fits(nmt):
     """The forward-modeled (coupled, purified) fit quoted for each Test 2 configuration.
 
@@ -73,7 +83,7 @@ def main():
             continue
         if key not in exact or int(m[4]) > exact[key][0]:
             exact[key] = (int(m[4]), np.load(f))
-    out = {"exact": {}, "net": {}, "paired": {}, "nmt": {}}
+    out = {"exact": {}, "net": {}, "paired": {}, "nmt": {}, "val_test_pull": {}}
     for k, (K, z) in sorted(exact.items()):
         pull = (z["mean"] - z["truth"]) / z["sd"]
         out["exact"][k] = dict(stats(z["mean"], z["truth"]), K=K, pull_std=pull.std(0).tolist())
@@ -90,6 +100,11 @@ def main():
         m = re.match(r"(t\d)_([a-z0-9]+)_([a-z0-9]+)_(fsky[\d.]+_noise[\d.]+)_seed(\d+)_pred", os.path.basename(f))
         z = np.load(f)
         runs.setdefault((m[1], m[4], m[2], m[3]), []).append((int(m[5]), z["test_pred"], z["test_true"]))
+        if "val_pred" in z:
+            q = val_test_pull(z)
+            out["val_test_pull"][os.path.basename(f)[:-9]] = q
+            if abs(q) > 4:
+                print(f"WARNING {os.path.basename(f)[:-9]}: validation and test errors differ by {q:.1f} sigma")
     per_map: dict = {}
     for (t, cfg, arch, regime), r in runs.items():
         true = r[0][2]

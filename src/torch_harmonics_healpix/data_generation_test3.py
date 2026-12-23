@@ -64,7 +64,7 @@ def generate_camb_spectra(tau: float, lmax: int = LMAX) -> tuple[np.ndarray, np.
     cls = results.get_total_cls(lmax, CMB_unit="muK", raw_cl=True)
 
     cl_ee = cls[:, 1]  # EE
-    cl_bb = cls[:, 2]  # BB (from tensors, very small for standard ΛCDM)
+    cl_bb = cls[:, 2]  # BB (from lensing only: no tensor modes are requested)
 
     # Pad or truncate to lmax+1
     if len(cl_ee) < lmax + 1:

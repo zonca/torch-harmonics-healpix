@@ -53,15 +53,15 @@ class Simulator:
             self.Y = [to(Y.T)]
         else:
             self.ell, YE, YB = spin2_basis(NSIDE, LMAX)
-            self.Y = [to(YE.T)] if test == 3 else [to(YE.T), to(YB.T)]
+            self.Y = [to(YE.T), to(YB.T)]
         self.l = torch.from_numpy(self.ell.astype(np.float32)).to(device)
         if test == 3:
             from astropy.io import fits
             with fits.open(tau_grid) as hd:
                 self.tau = hd["TAU_VALUES"].data.astype(float)
-                self.cl_tau = hd["CL_EE"].data.astype(float)[:, :LMAX + 1]
-                assert np.abs(hd["CL_BB"].data).max() < 1e-4 * self.cl_tau.max(), "B modes in the tau grid"
-            self.cl_modes = to(np.sqrt(np.maximum(self.cl_tau, 0))[:, self.ell])
+                # E modes and the faint lensing B modes, both present in the archived test maps
+                cl = [hd[x].data.astype(float)[:, :LMAX + 1] for x in ("CL_EE", "CL_BB")]
+            self.cl_modes = [to(np.sqrt(np.maximum(c, 0))[:, self.ell]) for c in cl]
 
     def labels(self, n, rng):
         if self.test == 3:
@@ -75,7 +75,7 @@ class Simulator:
         out = 0
         for k, Y in enumerate(self.Y):
             if self.test == 3:
-                amp = self.cl_modes[idx]
+                amp = self.cl_modes[k][idx]
             else:
                 p = lab[:, k:k + 1]
                 amp = torch.sqrt(torch.exp(-(self.l[None] - p) ** 2 / (2 * SIGMA_P**2)) + 1e-5)

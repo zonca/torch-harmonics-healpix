@@ -30,6 +30,16 @@ used by two figures.
 - `K{n}` is the number of Chebyshev nodes per parameter and `reg{x}` the
   regularizing noise. The summary uses the largest K; smaller ones document convergence.
 
+## Checks
+
+- `summary.json` stores, for every new run, the difference between test and validation
+  errors in standard errors (`val_test_pull`), and `summarize_v5.py` warns above 4. The
+  validation maps are simulated during training and the test maps are archived, so a
+  larger value means that the two do not follow the same distribution.
+- That is how a mistake was found on 23 December 2026: the training maps of Test 3 lacked
+  the faint lensing B modes of the archived test maps, which biased the pseudo-spectrum
+  regression. All Test 3 controls made before then were discarded and repeated.
+
 ## Reproducing
 
 ```bash

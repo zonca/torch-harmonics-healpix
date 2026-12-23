@@ -123,14 +123,15 @@ def main():
         with h5py.File(f"{a.test_sets}/test3_cnn.h5") as h:
             d, truth = h["maps"][:], h["tau_spectrum_index"][:, :1]
         with fits.open(f"{a.test_sets}/test3_tau_grid.fits") as hd:
-            tau, cl = hd["TAU_VALUES"].data.astype(float), hd["CL_EE"].data.astype(float)
-        # full sky, noiseless, E only: least-squares alm are exact, likelihood is diagonal
-        ell, YE, _ = spin2_basis(NSIDE, LMAX)
-        alm = np.linalg.lstsq(YE, d.reshape(len(d), -1).T, rcond=None)[0]
-        s = np.array([(alm[ell == q] ** 2).sum(0) for q in range(2, LMAX + 1)])
-        n = 2 * np.arange(2, LMAX + 1) + 1
+            tau = hd["TAU_VALUES"].data.astype(float)
+            cl = np.hstack([hd[x].data.astype(float)[:, 2:LMAX + 1] for x in ("CL_EE", "CL_BB")])
+        # full sky, noiseless: least-squares alm are exact, likelihood is diagonal in E and B
+        ell, YE, YB = spin2_basis(NSIDE, LMAX)
+        alm = np.linalg.lstsq(np.hstack([YE, YB]), d.reshape(len(d), -1).T, rcond=None)[0]
+        s = np.array([(x[ell == q] ** 2).sum(0) for x in np.split(alm, 2) for q in range(2, LMAX + 1)])
+        n = np.tile(2 * np.arange(2, LMAX + 1) + 1, 2)
         o = np.argsort(tau)
-        g, c = tau[o], cl[o][:, 2:LMAX + 1]
+        g, c = tau[o], cl[o]
         G = -0.5 * ((1 / c) @ s + (np.log(c) @ n)[:, None])
         w = np.gradient(g)[:, None]  # uniform prior on an irregular grid
         est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()) * w[:, 0], g)] for k in range(len(d))])
