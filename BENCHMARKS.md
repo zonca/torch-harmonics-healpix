@@ -9,7 +9,8 @@ baselines and KT19's published NNhealpix numbers.
 
 | Version | Status | Notes |
 |---------|--------|-------|
-| v4b     | **current** | 100k maps (KT19 budget), 3 seeds/config, A100 on Popeye; corrected data + multi-seed errors |
+| v5      | in progress | controls for the A&A revision: exact posterior, calibrated pseudo-C_ℓ, NNhealpix re-implementation, spin-2 front end, fixed and fresh maps |
+| v4b     | released networks | 100k labels, new maps every epoch, 3 seeds/config, A100 on Popeye; corrected data + multi-seed errors |
 | v4      | interim (20k maps) | synfast `new=True` spectra-ordering fix (Tests 2–4 data regenerated), exact-likelihood MCMC baselines matching KT19 |
 | v3      | superseded (Tests 2–4) | CAMB `raw_cl=True` (C_ℓ fix), Huber τ loss, Fisher at fixed `lmax_calc=500` — **polarization maps still carried the synfast ordering bug** |
 | v2      | superseded | Test 3/4 maps generated with D_ℓ amplitudes (unit bug); Tests 1–2 unaffected and still current |
@@ -19,6 +20,13 @@ Current results live in `results_v4b/` (CNN campaign) and `results_v4/`
 (exact-likelihood + NaMaster baselines). The superseded v1–v3 result
 directories were removed from the working tree (2026-12) and live in git
 history.
+
+**⚠ v5 revision notice (2026-12).** Three statements based on the tables below
+are withdrawn: the NaMaster pseudo-C_ℓ errors (wrong bandpower likelihood, and
+unmasked maps passed to the purified estimator), the "matched budget" of 10^5 maps
+(v4b drew new maps every epoch), and the advantage over NNhealpix (published KT19
+errors, not a controlled comparison). The replacement is in `results_v5/`, see
+[results_v5/README.md](results_v5/README.md).
 
 **⚠ v4 data-integrity notice (2026-10).** Every polarization map generated
 before v4 (Tests 2, 3, 4 — CNN training *and* MCMC evaluation) is

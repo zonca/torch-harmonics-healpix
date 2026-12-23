@@ -23,6 +23,25 @@ estimation relevant to the Simons Observatory, benchmarked against Fisher
 > loss); v1/v2 Test 3/4 numbers predate those fixes and are provenance
 > only.
 
+## Revision for A&A (v5, in progress)
+
+The paper is being revised with controls that the v4 and v4b campaigns lacked:
+the exact pixel-space posterior, pseudo-spectrum fits with exact moments, a
+regression on the pseudo-spectra, a spin-2 front end, and an NNhealpix
+re-implementation, all on the same test maps. See
+[results_v5/README.md](results_v5/README.md) for the files and how to reproduce them.
+Some conclusions in "Key Results" below do not survive and must not be quoted:
+
+- **NaMaster baseline (Test 2).** Its large errors come from the likelihood, not
+  from the spectra. The assumed bandpower variance is too small by large factors
+  away from the spectral peak, and the maps were passed unmasked to the purified
+  estimator. With the exact mean and covariance the same pseudo-spectra give
+  1.6, 2.9, 4.6, and 6.8% at f_sky = 0.5, 0.2, 0.1, and 0.05.
+- **"Matched budget" of 10^5 maps.** The v4b networks saw a new realization of each
+  map at every epoch, 4 to 12 million maps in total; KT19 used 10^5 stored maps.
+- **Comparison with NNhealpix.** It used the published KT19 errors, on other maps and in
+  the other data regime. The controlled comparison is still running.
+
 ## Key Results
 
 > **Status (2026-10-08): v4 results are FINAL.** All numbers below now come
@@ -162,9 +181,12 @@ torch-harmonics-healpix/
 │   ├── data_generation_test3.py     # Test 3: CAMB τ spectra (raw_cl=True)
 │   ├── mcmc_baseline.py             # exact-likelihood spectrum fit (Test 1)
 │   ├── mcmc_baselines_test2_3.py    # baselines for Tests 2 & 3 (exact likelihood)
+│   ├── harmonic_basis.py            # dense real harmonic basis on the HEALPix pixels
 │   └── models/
 │       ├── spectral_cnn.py          # SpectralCNN (fixed ℓ_max)
-│       └── multires_spectral_cnn.py # MultiResSpectralCNN (ablation)
+│       ├── multires_spectral_cnn.py # MultiResSpectralCNN (Test 1)
+│       ├── spin2_spectral_cnn.py    # SpectralCNN with a spin-2 (E/B) front end
+│       └── nnhealpix.py             # re-implementation of the KT19 network
 ├── scripts/
 │   ├── train_test1_v3.py            # Test 1 training (noise sweep, seeds)
 │   ├── train_test2_v2.py            # Test 2 training (f_sky sweep, seeds)
@@ -173,12 +195,20 @@ torch-harmonics-healpix/
 │   ├── run_mcmc_benchmark.py        # Test 1 exact-likelihood MCMC baseline
 │   ├── run_mcmc_test23_v4.py        # Tests 2/3 exact-likelihood baselines
 │   ├── run_mcmc_namaster_v4.py      # Test 2 NaMaster pseudo-C_ℓ baseline
+│   ├── exact_posterior.py           # v5: exact pixel-space posterior, any mask
+│   ├── calibrated_pseudo_cl.py      # v5: pseudo-spectrum fits with exact moments (NaMaster)
+│   ├── train_controls.py            # v5: all architectures, one protocol, two data regimes
+│   ├── config_list.py               # v5: list of the campaign runs
+│   ├── eval_v4b_weights.py          # v5: per-map predictions of the released networks
+│   ├── dynamic_range.py             # v5: role of the faint tail of the spectrum
+│   ├── summarize_v5.py              # v5: results_v5/summary.json, read by the paper
 │   ├── setup_popeye_venv_v4.sh      # Popeye venv builder
 │   └── archive/                     # superseded one-off scripts
 ├── slurm/                           # Slurm jobs (Expanse GPU + Popeye CPU/GPU)
 │   └── archive/                     # superseded v1–v4 jobs
 ├── results_v4/                      # v4 exact-likelihood + NaMaster baselines
-├── results_v4b/                     # v4b campaign (100k maps, 3 seeds) — current
+├── results_v4b/                     # v4b campaign (3 seeds, new maps every epoch)
+├── results_v5/                      # controls for the A&A revision, see its README
 ├── tests/                           # unit tests (CPU + GPU)
 ├── BENCHMARKS.md                    # all benchmark tables
 ├── ARCHITECTURE.md                  # architecture notes and comparisons
@@ -205,6 +235,23 @@ python scripts/train_test3_v2.py --camb_cache camb_cache_test3_v3.fits \
 # Multi-seed resumable training (v4b campaign pattern)
 python scripts/train_test2_v2.py --f_sky 0.5 --n_train 100000 \
     --seed 42 --resume --checkpoint ckpt.pt --output results_v4b/test2_fsky0.5_seed42.json
+```
+
+## Tests
+
+```bash
+pip install -e ".[test,dev]"
+python -m mypy
+python -m pytest tests/
+```
+
+`tests/test_revision_scripts.py` runs the v5 scripts end to end on small synthetic
+test sets. `tests/test_pseudo_spectra.py` needs NaMaster and is skipped without it;
+CI runs it in a separate conda job. To run it locally:
+
+```bash
+micromamba create -n nmt -c conda-forge namaster healpy h5py astropy scipy pytest
+PYTHONPATH=src micromamba run -n nmt python -m pytest tests/test_pseudo_spectra.py
 ```
 
 ## Running on Clusters

@@ -1,0 +1,52 @@
+# results_v5: controls for the A&A revision
+
+Per-map estimates of every method on the same archived test maps
+([Zenodo 25252749](https://doi.org/10.5281/zenodo.25252749), 1000 maps per
+configuration), so that all comparisons are paired. `summary.json` is the only
+file the paper reads, apart from the run histories and the bandpower ratios
+used by two figures.
+
+| Path | Content | Written by |
+|------|---------|------------|
+| `pred/*_pred.npz` | network estimates on the test maps (`test_pred`, `test_true`) and, for new runs, on the validation maps | `scripts/train_controls.py`; `*_v4b_*`: `scripts/eval_v4b_weights.py` |
+| `runs/*.json` | settings, training history `[epoch, train loss, validation error %]`, test errors | `scripts/train_controls.py` |
+| `exact/exact_*.npz`, `.json` | exact posterior: `truth`, `mean`, `sd`, `med` (minimizes the fractional error), `mode` | `scripts/exact_posterior.py` |
+| `nmt/nmt_*.npz`, `.json` | pseudo-spectrum fits: `v4b` (standard), `lnVar`, `calibrated` | `scripts/calibrated_pseudo_cl.py` |
+| `nmt/ratios_*.json` | exact over assumed bandpower rms and mean, three peak positions | the same with `--ratios_only` |
+| `dynamic_range.json` | exact error against noise, and Fisher information by spectrum level | `scripts/dynamic_range.py` |
+| `summary.json` | every statistic quoted in the paper | `scripts/summarize_v5.py` |
+
+## Names
+
+`t{test}_{method}_{regime}_fsky{f}_noise{sigma}_seed{s}`
+
+- **method:** `spectral` (SpectralCNN), `spin2` (spin-2 front end), `nnhealpix`
+  (re-implementation of the KT19 network), `mlpcl` (regression on the pseudo-spectra).
+- **regime:** `fixed`, 10^5 maps generated once, as in KT19; `fresh`, the same 10^5
+  labels with a new sky realization every epoch; `v4b`, the released networks,
+  trained on fresh maps.
+- **noise:** white noise rms per pixel. For Test 2 it is added to the archived
+  noiseless maps by `data_generation_test2.add_test_noise`, with a fixed seed.
+- `K{n}` is the number of Chebyshev nodes per parameter and `reg{x}` the
+  regularizing noise. The summary uses the largest K; smaller ones document convergence.
+
+## Reproducing
+
+```bash
+export PYTHONPATH=src TS=/path/to/test_sets
+# reference estimators (CPU; the pseudo-spectrum fits need NaMaster, e.g. from conda-forge)
+python scripts/exact_posterior.py --test 2 --f_sky 0.1 --K 32 --test_sets $TS --outdir results_v5/exact
+python scripts/calibrated_pseudo_cl.py --f_sky 0.1 --K 20 --coupled --test_sets $TS --outdir results_v5/nmt
+python scripts/calibrated_pseudo_cl.py --f_sky 0.1 --ratios_only --test_sets $TS --outdir results_v5/nmt
+python scripts/dynamic_range.py --out results_v5/dynamic_range.json
+# one network; scripts/config_list.py {gpu,cpu,mlp} prints the arguments of the whole campaign
+python scripts/train_controls.py --test 2 --arch nnhealpix --regime fixed --f_sky 0.1 --seed 42 \
+    --test_sets $TS --outdir out
+# summary, then tables and figures in the paper repository
+python scripts/summarize_v5.py results_v5
+```
+
+On Popeye the campaign runs from `slurm/controls_{gpu,cpu}_popeye.slurm` and
+`slurm/exact_*_popeye.slurm`. The array tasks share one list: finished and running
+configurations are skipped through lock files, and an interrupted run resumes from
+its last epoch, so a preempted job only needs to be requeued.
