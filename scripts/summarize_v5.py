@@ -4,7 +4,7 @@
 Inputs (per-map predictions, so that all statistics are paired):
   results_v5/pred/t*_pred.npz   networks: scripts/train_controls.py, eval_v4b_weights.py
   results_v5/exact/*.npz        exact posterior: scripts/exact_posterior.py
-  results_v5/nmt/*.json         pseudo-C_l fits: scripts/calibrated_pseudo_cl.py
+  results_v5/nmt/nmt_*.json         pseudo-C_l fits: scripts/calibrated_pseudo_cl.py
 
 Error metric: mean over maps (and over E and B in Test 2) of |est - true| / true
 in per cent.  "seed" is the standard deviation over training seeds, "sem" the
@@ -97,7 +97,7 @@ def main():
             f"{a}/{b}": [float(v[a].mean() / v[b].mean())] + np.percentile(boot[a] / boot[b], [2.5, 97.5]).tolist()
             for a in names for b in names if a != b}
 
-    for f in sorted(glob.glob(f"{ROOT}/nmt/*.json")):
+    for f in sorted(glob.glob(f"{ROOT}/nmt/nmt_*.json")):
         with open(f) as h:
             j = json.load(h)
         out["nmt"][os.path.basename(f)[4:-5]] = {

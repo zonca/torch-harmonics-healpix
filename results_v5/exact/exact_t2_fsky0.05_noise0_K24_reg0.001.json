@@ -1,0 +1,38 @@
+{
+ "test": 2,
+ "f_sky": 0.05,
+ "noise": 0.0,
+ "K": 24,
+ "reg": 0.001,
+ "test_sets": "/mnt/sdceph/users/zonca/torch-harmonics-healpix/test_sets_v4b",
+ "outdir": "/mnt/sdceph/users/zonca/torch-harmonics-healpix/results_v5/exact",
+ "pct_mean_est": [
+  2.5212011739488345,
+  2.3576718132121615
+ ],
+ "pct_mean_est_sem": [
+  0.07528243786943623,
+  0.07186662943837432
+ ],
+ "pct_mode": [
+  2.5149928182364367,
+  2.4153291538170136
+ ],
+ "pct_min_frac": [
+  2.5008611468782735,
+  2.3711700177695247
+ ],
+ "median_pct": [
+  1.822211934362612,
+  1.7615494079849918
+ ],
+ "pull_mean": [
+  -0.009573625192906115,
+  -0.037508429846054195
+ ],
+ "pull_std": [
+  1.036396013118785,
+  0.9884157629774318
+ ],
+ "seconds": 17.563425302505493
+}
