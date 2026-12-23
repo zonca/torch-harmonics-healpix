@@ -50,3 +50,35 @@ def test_spin2_front_end_separates_e_and_b():
     d = YE @ np.random.default_rng(1).standard_normal(ell.size)
     eb = net.eb_maps(torch.tensor(d[None], dtype=torch.float32))[0]
     assert eb[1].std() < 0.03 * eb[0].std()
+
+
+def test_nnhealpix_block_averages_the_children_of_each_pixel():
+    """With a filter that only copies the pixel, one block must be healpy's own degrading of the RING map."""
+    net = NNhealpixCNN(16, in_channels=2, out_channels=2)
+    with torch.no_grad():
+        net.blocks[0].linear.weight.zero_()
+        net.blocks[0].linear.weight[0, 1] = 1.0  # central pixel (first of nine) of the second channel
+    x = np.random.default_rng(0).uniform(1, 2, (1, 2, 3072))
+    out = {}
+    net.blocks[0].register_forward_hook(lambda m, i, o: out.update(block=o))
+    net(torch.tensor(x, dtype=torch.float32))
+    want = hp.ud_grade(x[0, 1], 8, order_in="RING", order_out="NESTED")
+    assert np.allclose(out["block"][0, :, 0].detach().numpy(), want, atol=1e-5)
+
+
+def test_spin2_front_end_synthesizes_e_and_b_at_the_grid_nodes():
+    """Against a sum of spherical harmonics from scipy, amplitude and phase, with a_lm from healpy."""
+    from scipy.special import sph_harm_y
+    lmax, rng = 32, np.random.default_rng(1)
+    alm = np.zeros((2, hp.Alm.getsize(lmax)), complex)
+    ell, m = hp.Alm.getlm(lmax)
+    for a in alm:
+        a[:] = (rng.standard_normal(len(ell)) + 1j * rng.standard_normal(len(ell)) * (m > 0)) * ((ell >= 2) & (ell < 20))
+    qu = np.array(hp.alm2map_spin(alm, 16, 2, lmax))
+    front = Spin2SpectralCNN(np.ones(3072))
+    maps = front.eb_maps(torch.tensor(qu[None], dtype=torch.float32))[0].numpy()
+    nlat, nlon = maps.shape[1:]
+    for i, j in ((5, 0), (20, 17), (33, 60), (50, 131)):
+        y = sph_harm_y(ell, m, np.pi * i / (nlat - 1), 2 * np.pi * j / nlon)
+        want = (np.where(m == 0, 1, 2) * (alm * y).real).sum(1)
+        assert np.allclose(maps[:, i, j], want, atol=0.03 * np.abs(maps).max())

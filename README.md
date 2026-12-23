@@ -202,6 +202,7 @@ torch-harmonics-healpix/
 │   ├── eval_v4b_weights.py          # v5: per-map predictions of the released networks
 │   ├── dynamic_range.py             # v5: role of the faint tail of the spectrum
 │   ├── summarize_v5.py              # v5: results_v5/summary.json, read by the paper
+│   ├── validate_campaign.py         # v5: checks of the archived maps and of every stored result
 │   ├── setup_popeye_venv_v4.sh      # Popeye venv builder
 │   └── archive/                     # superseded one-off scripts
 ├── slurm/                           # Slurm jobs (Expanse GPU + Popeye CPU/GPU)
@@ -246,7 +247,16 @@ python -m pytest tests/
 ```
 
 `tests/test_revision_scripts.py` runs the v5 scripts end to end on small synthetic
-test sets. `tests/test_pseudo_spectra.py` needs NaMaster and is skipped without it;
+test sets. `tests/test_symmetries.py` tests relations that hold whatever the
+implementation, and the facts quoted in the paper. `tests/test_validate_campaign.py`
+plants mistakes in maps and results and requires `scripts/validate_campaign.py` to find
+them. That script checks the real files and must pass before results are used:
+
+```bash
+python scripts/validate_campaign.py --test_sets $TS --complete   # Zenodo 25252749, a few minutes
+```
+
+`tests/test_pseudo_spectra.py` needs NaMaster and is skipped without it;
 CI runs it in a separate conda job. To run it locally:
 
 ```bash

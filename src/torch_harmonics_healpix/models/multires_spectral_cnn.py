@@ -28,7 +28,8 @@ class SpectralConvBlock(nn.Module):
     2. Multiply by learned weights per (l, m) channel
     3. Inverse SHT: harmonic → spatial
 
-    This is rotation-equivariant by construction.
+    The weights depend on m, so the operation is equivariant under rotations about the
+    polar axis, not under general rotations.
 
     Args:
         forward_transform: RealSHT instance.
@@ -94,6 +95,10 @@ class MultiResSpectralCNN(nn.Module):
     Unlike SpectralCNN (fixed ℓ_max for all blocks), this model uses
     separate SHT/ISHT pairs at decreasing resolutions, mimicking
     NNhealpix's multi-resolution pooling approach.
+
+    The map is resampled to 2 nside x 4 nside points, like in SpectralCNN, and then
+    interpolated bilinearly to the grid of each block.  The interpolation does not wrap
+    around in longitude, so a rotation about the pole changes the output slightly.
 
     Args:
         nside: HEALPix Nside (default 16).

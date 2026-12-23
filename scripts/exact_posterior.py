@@ -127,7 +127,8 @@ def main():
             cl = np.hstack([hd[x].data.astype(float)[:, 2:LMAX + 1] for x in ("CL_EE", "CL_BB")])
         # full sky, noiseless: least-squares alm are exact, likelihood is diagonal in E and B
         ell, YE, YB = spin2_basis(NSIDE, LMAX)
-        alm = np.linalg.lstsq(np.hstack([YE, YB]), d.reshape(len(d), -1).T, rcond=None)[0]
+        Y = np.hstack([YE, YB])  # well conditioned: the normal equations lose nothing
+        alm = np.linalg.solve(Y.T @ Y, Y.T @ d.reshape(len(d), -1).T)
         s = np.array([(x[ell == q] ** 2).sum(0) for x in np.split(alm, 2) for q in range(2, LMAX + 1)])
         n = np.tile(2 * np.arange(2, LMAX + 1) + 1, 2)
         o = np.argsort(tau)

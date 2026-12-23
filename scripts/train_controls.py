@@ -13,6 +13,8 @@ Optimizer protocol as KT19: Adam(1e-3), batch 32, MSE, learning rate / 10
 after 5 epochs without improvement of the validation error, stop after 20.
 All networks see the same masks, validation maps, and archived test maps;
 per-map validation and test predictions are stored for paired statistics.
+Before training, the simulated maps are compared with the archived test maps
+and the run is refused if they differ (``archive_deviation``).
 
 Maps are synthesized as Y sqrt(C_l) g with the dense healpy basis of
 ``harmonic_basis`` (same distribution as synfast).
@@ -22,6 +24,7 @@ import argparse
 import fcntl
 import json
 import os
+import subprocess
 import time
 
 import h5py
@@ -181,6 +184,33 @@ def load_test(sim, test, noise, f_sky, root):
     return x, lab.astype(float)
 
 
+def archive_deviation(sim, x, lab, n=8):
+    """Largest difference between archived and simulated maps, in standard errors.
+
+    Compares the mean pseudo-spectra (and EB correlations) of the archived test maps x
+    with those of n simulations of the same parameters.  Uses its own random numbers.
+    """
+    net = PseudoClMLP(sim, 1).to(sim.device)
+    idx = torch.from_numpy(np.abs(sim.tau[None] - lab).argmin(1)).to(sim.device) if sim.test == 3 else None
+    par = torch.from_numpy(lab.astype(np.float32)).to(sim.device)
+    gen = torch.Generator(sim.device).manual_seed(20261223)
+    with torch.no_grad():
+        a = net.features(x).double()
+        b = torch.stack([net.features(sim.maps(par, idx, gen)).double() for _ in range(n)])
+    z = (a - b.mean(0)).mean(0) / (b.std(0).mean(0) * ((1 + 1 / n) / len(x)) ** 0.5)
+    return float(z.abs().max())
+
+
+def code_version():
+    """Commit of this repository, with a + if tracked files are modified."""
+    run = lambda *c: subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(__file__)), *c],
+                                    capture_output=True, text=True, check=True).stdout.strip()
+    try:
+        return run("rev-parse", "HEAD") + ("+" if run("status", "--porcelain", "--untracked-files=no") else "")
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
@@ -196,6 +226,7 @@ def main():
     p.add_argument("--test_sets", required=True, help="directory of the archived test sets (Zenodo 25252749)")
     p.add_argument("--outdir", required=True, help="results, checkpoints, and lock files")
     a = p.parse_args()
+    version = code_version()  # of the code in memory: read before a long training, not after
 
     tag = f"t{a.test}_{a.arch}_{a.regime}_fsky{a.f_sky:g}_noise{a.noise:g}_seed{a.seed}"
     out, ckpt = os.path.join(a.outdir, tag + ".json"), os.path.join(a.outdir, "ckpt_" + tag + ".pt")
@@ -231,6 +262,9 @@ def main():
     val_lab, _, draw_v = dataset(a.n_val, 1234, gen_v)
     xv = draw_v()
     xt, test_lab = load_test(sim, a.test, a.noise, a.f_sky, a.test_sets)
+    deviation = archive_deviation(sim, xt, test_lab)
+    if deviation > 10:
+        raise RuntimeError(f"{tag}: simulated maps differ from the archived test maps by {deviation:.0f} sigma")
 
     torch.manual_seed(a.seed)
     net = build(a.arch, sim, a.f_sky, test_lab.shape[1]).to(dev)
@@ -262,7 +296,7 @@ def main():
     for ep in range(start, a.max_epochs + 1):
         if bad >= 20:
             break
-        t0 = time.time()
+        t0, lr = time.time(), opt.param_groups[0]["lr"]
         if a.regime == "fresh" and ep > 1:
             x = draw_t()
         net.train()
@@ -281,7 +315,7 @@ def main():
             best_state = {k: t.detach().clone() for k, t in net.state_dict().items()}
         else:
             bad += 1
-        hist.append([ep, float(tot) * a.batch / a.n_train, float(v)])
+        hist.append([ep, float(tot) * a.batch / a.n_train, float(v), lr])
         print(f"{ep:4d} train {hist[-1][1]:.4f} val {v:.3f}% lr {opt.param_groups[0]['lr']:.0e} "
               f"bad {bad} ({time.time() - t0:.1f}s)", flush=True)
         torch.save(dict(net=net.state_dict(), opt=opt.state_dict(), sched=sched.state_dict(),
@@ -299,7 +333,9 @@ def main():
     res = dict(vars(a), epochs=len(hist), best_val_pct=best, test_pct=e.mean(0).tolist(),
                test_pct_sem=(e.std(0) / len(e)**0.5).tolist(), test_median_pct=np.median(e, 0).tolist(),
                n_params=sum(q.numel() for q in net.parameters()), history=hist,
-               distinct_maps=a.n_train * (len(hist) if a.regime == "fresh" else 1))
+               distinct_maps=a.n_train * (len(hist) if a.regime == "fresh" else 1),
+               code_version=version, torch_version=torch.__version__, device=dev.type,
+               archive_deviation=deviation)
     with open(out, "w") as f:
         json.dump(res, f, indent=1)
     os.remove(ckpt)

@@ -32,6 +32,14 @@ used by two figures.
 
 ## Checks
 
+- `scripts/validate_campaign.py --test_sets $TS` checks every file here and the archived
+  maps: whitened harmonic coefficients, calibration of the exact posteriors, settings and
+  stopping epoch of every training, and that no estimator beats the exact posterior.
+  `--skip_maps` leaves out the maps and takes seconds; `--complete` also requires all runs.
+- `train_controls.py` compares its simulated maps with the archived ones before each
+  training and refuses to start if they differ. Runs since 23 December 2026 store the
+  result (`archive_deviation`), the commit (`code_version`), and the learning rate of
+  each epoch (fourth column of `history`).
 - `summary.json` stores, for every new run, the difference between test and validation
   errors in standard errors (`val_test_pull`), and `summarize_v5.py` warns above 4. The
   validation maps are simulated during training and the test maps are archived, so a

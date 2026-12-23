@@ -23,7 +23,7 @@ from torch_harmonics_healpix.data_generation_test2 import (
     create_sky_mask,
     generate_polarization_map,
 )
-from torch_harmonics_healpix.harmonic_basis import scalar_basis
+from torch_harmonics_healpix.harmonic_basis import scalar_basis, spin2_basis
 
 from .script_loader import load_script, run_main
 
@@ -60,7 +60,7 @@ def test_sets(tmp_path_factory):
     from astropy.io import fits
     ell, tau = np.arange(48), rng.uniform(0.03, 0.08, 300)
     cl = np.where(ell > 1, 1e-3 / np.maximum(ell, 1.0) ** 2 + (tau[:, None] / 0.05) ** 2 * np.exp(-ell / 4), 0)
-    bb = np.where(ell > 1, 1e-4 / np.maximum(ell, 1.0), 0) * np.ones_like(cl)
+    bb = np.where(ell > 1, 1e-4 / np.maximum(ell, 1.0), 0) * (tau[:, None] / 0.05) ** 2
     idx = rng.integers(0, len(tau), 60)
     zero = np.zeros(48)
     with h5py.File(root / "test3_cnn.h5", "w") as h:
@@ -146,6 +146,26 @@ def test_exact_posterior_tau(exact, test_sets, tmp_path):
     z = np.load(tmp_path / "exact_t3_fsky1_noise0_K20_reg0.0001.npz")
     pull = (z["mean"] - z["truth"]) / z["sd"]
     assert abs(pull.mean()) < 0.5 and 0.7 < pull.std() < 1.35
+    # the same posterior from the two spectra; without the B modes it would be different
+    from astropy.io import fits
+    with fits.open(test_sets / "test3_tau_grid.fits") as h:
+        tau, spectra = h["TAU_VALUES"].data, [h[k].data[:, 2:].astype(float) for k in ("CL_EE", "CL_BB")]
+    with h5py.File(test_sets / "test3_cnn.h5") as h:
+        d = h["maps"][:].reshape(60, -1).T
+    ell, *Y = spin2_basis(16, 47)
+    alm = np.split(np.linalg.solve(np.hstack(Y).T @ np.hstack(Y), np.hstack(Y).T @ d), 2)
+    cl = np.array([[(a[ell == q] ** 2).mean(0) for q in range(2, 48)] for a in alm]).transpose(2, 0, 1)
+    o, nu = np.argsort(tau), 2 * np.arange(2, 48) + 1
+    lnl = [-0.5 * ((nu * cl[:, k]) @ (1 / s[o]).T + np.log(s[o]) @ nu) for k, s in enumerate(spectra)]
+    w = np.gradient(tau[o])
+
+    def mean(q):
+        p = np.exp(q - q.max(1, keepdims=True)) * w
+        return (p @ tau[o]) / p.sum(1)
+
+    away = lambda q: np.sqrt((((mean(q) - z["mean"][:, 0]) / z["sd"][:, 0]) ** 2).mean())
+    both, without_b = away(lnl[0] + lnl[1]), away(lnl[0])
+    assert both < 1e-6 and without_b > 0.2, (both, without_b)
 
 
 # ---------------------------------------------------------------- training campaign
@@ -180,6 +200,47 @@ def test_simulated_and_archived_tau_maps_have_the_same_spectra(controls, test_se
     a, b = f(x).numpy(), f(y).numpy().reshape(n, len(x), -1)
     z = (a - b.mean(0)).mean(0) / (b.std(0, ddof=1).mean(0) * ((1 + 1 / n) / len(x)) ** 0.5)
     assert np.abs(z).max() < 5 and z.std() < 1.5
+
+
+@pytest.mark.parametrize("which", [("--test", 3), ("--test", 1, "--noise", 5)])
+def test_training_refuses_a_simulator_that_differs_from_the_archive(controls, test_sets, tmp_path, monkeypatch, which):
+    """A wrong simulator must stop the run before the training, not appear in the results."""
+    make = controls.Simulator.maps
+
+    def wrong(self, lab, idx, gen):
+        if self.test == 3:
+            self.cl_modes = [self.cl_modes[0], 0 * self.cl_modes[1]]  # no B modes
+        else:
+            self.noise = 3.5  # instead of 5
+        return make(self, lab, idx, gen)
+
+    args = (*which, "--arch", "mlpcl", "--regime", "fixed", "--n_train", 64, "--n_val", 32, "--max_epochs", 1,
+            "--test_sets", test_sets)
+    run_main(controls, *args, "--outdir", tmp_path / "good")
+    with open(next((tmp_path / "good").glob("t*.json"))) as h:
+        r = json.load(h)
+    assert r["archive_deviation"] < 6 and re.fullmatch(r"[0-9a-f]{40}\+?|unknown", r["code_version"])
+    monkeypatch.setattr(controls.Simulator, "maps", wrong)
+    with pytest.raises(RuntimeError, match="differ from the archived"):
+        run_main(controls, *args, "--outdir", tmp_path / "bad")
+    assert not list((tmp_path / "bad").glob("*_pred.npz"))
+
+
+@pytest.mark.parametrize("test,noise,f_sky,name,key", [
+    (1, 5, 1.0, "test1_cnn_noise5.h5", "ell_p"), (2, 0, FSKY, f"test2_cnn_fsky{FSKY}.h5", "ell_ep_bp"),
+    (2, 5, FSKY, f"test2_cnn_fsky{FSKY}.h5", "ell_ep_bp"), (3, 0, 1.0, "test3_cnn.h5", "tau_spectrum_index")])
+def test_archived_maps_are_read_with_their_own_labels(controls, test_sets, test, noise, f_sky, name, key):
+    """E before B, map by map, masked, and with the noise that all the estimators share."""
+    import torch
+    sim = controls.Simulator(test, noise, f_sky, test_sets / "test3_tau_grid.fits", torch.device("cpu"))
+    x, lab = controls.load_test(sim, test, noise, f_sky, test_sets)
+    with h5py.File(test_sets / name) as h:
+        maps, want = h["maps"][:].astype(np.float32), h[key][:]
+    want = want[:, :1] if test == 3 else want.reshape(len(maps), -1)
+    assert lab.shape == (len(maps), 2 if test == 2 else 1) and np.array_equal(lab, want)
+    if test == 2:
+        maps = add_test_noise(maps, noise) * create_sky_mask(f_sky, 16, np.random.default_rng(0))
+    assert np.allclose(x.numpy(), maps.reshape(x.shape), atol=1e-5)
 
 
 def test_simulator_applies_the_shared_mask(controls):
@@ -302,6 +363,16 @@ def test_spectrum_regression_learns(controls, test_sets, tmp_path):
              "--n_val", 500, "--max_epochs", 5, "--test_sets", test_sets, "--outdir", tmp_path)
     with open(tmp_path / "t1_mlpcl_fixed_fsky1_noise5_seed42.json") as h:
         assert json.load(h)["best_val_pct"] < 12  # always answering 12.5 gives 37
+
+
+def test_tau_is_learned_in_physical_units(controls, test_sets, tmp_path):
+    """The networks see a standardized tau; the stored predictions must be tau itself."""
+    run_main(controls, "--test", 3, "--arch", "mlpcl", "--regime", "fixed", "--n_train", 3000,
+             "--n_val", 300, "--max_epochs", 4, "--test_sets", test_sets, "--outdir", tmp_path)
+    z = np.load(tmp_path / "t3_mlpcl_fixed_fsky1_noise0_seed42_pred.npz")
+    for k in ("val", "test"):
+        p, t = z[k + "_pred"][:, 0], z[k + "_true"][:, 0]
+        assert np.abs(p / t - 1).mean() < 0.15 and np.corrcoef(p, t)[0, 1] > 0.8  # always answering 0.055 gives 0.25
 
 
 def test_campaign_lists(controls):

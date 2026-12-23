@@ -25,7 +25,8 @@ class SpectralConvBlock(nn.Module):
     2. Multiply by learned weights per (l, m) channel
     3. Inverse SHT: harmonic → spatial
 
-    This is rotation-equivariant by construction.
+    The weights depend on m, so the operation is equivariant under rotations about the
+    polar axis, not under general rotations.
 
     Args:
         forward_transform: RealSHT instance.
