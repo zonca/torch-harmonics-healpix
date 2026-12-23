@@ -8,7 +8,7 @@ pooling, and regression head are the same.
    pseudo-B coefficients.  No information is thrown away by nearest-neighbor
    resampling and E and B enter as separate scalar channels.
 2. E, B, and the mask are synthesized at the actual nodes of the
-   torch-harmonics grid with n_lat = 2 l_max, for which the Clenshaw-Curtis
+   torch-harmonics grid with n_lat = 2 (l_max + 1), for which the Clenshaw-Curtis
    quadrature of the later blocks is alias-free over the retained modes.
 """
 
@@ -27,6 +27,13 @@ class Spin2SpectralCNN(nn.Module):
 
     analysis: torch.Tensor
     mask_grid: torch.Tensor
+    re_l: torch.Tensor
+    re_m: torch.Tensor
+    re_k: torch.Tensor
+    im_l: torch.Tensor
+    im_m: torch.Tensor
+    im_k: torch.Tensor
+    re_f: torch.Tensor
 
     def __init__(self, mask: np.ndarray, nside: int = 16, out_channels: int = 2,
                  hidden_channels: int = 32, num_blocks: int = 4, n_modes: int = 33):

@@ -39,18 +39,26 @@ def stats(est, true):
 
 
 def main():
-    exact = {}
+    exact, reg = {}, {}
     for f in glob.glob(f"{ROOT}/exact/*.npz"):
         m = re.search(r"exact_t(\d)_fsky([\d.]+)_noise([\d.]+)_K(\d+)_reg([\de.-]+)\.npz", f)
+        key = f"t{m[1]}_fsky{m[2]}_noise{m[3]}"
+        reg[key, int(m[4]), float(m[5])] = f
         if float(m[5]) != 1e-4:
             continue
-        key = f"t{m[1]}_fsky{m[2]}_noise{m[3]}"
         if key not in exact or int(m[4]) > exact[key][0]:
             exact[key] = (int(m[4]), np.load(f))
     out = {"exact": {}, "net": {}, "paired": {}, "nmt": {}}
     for k, (K, z) in sorted(exact.items()):
         pull = (z["mean"] - z["truth"]) / z["sd"]
         out["exact"][k] = dict(stats(z["mean"], z["truth"]), K=K, pull_std=pull.std(0).tolist())
+
+    # largest effect of the estimator choice and of the regularization, percentage points
+    errs = lambda z, k: pct(z[k], z["truth"]).mean()
+    dm = max(abs(errs(z, "mean") - errs(z, "med")) for _, z in exact.values())
+    dr = [abs(errs(np.load(f), "mean") - errs(np.load(reg[c, K, 1e-4]), "mean"))
+          for (c, K, r), f in reg.items() if r == 1e-3 and (c, K, 1e-4) in reg]
+    out["extra"] = {"MedianDiff": f"{dm:.2f}", "RegDiff": f"{max(dr):.2f}" if dr else "TBD"}
 
     runs: dict = {}
     for f in sorted(glob.glob(f"{ROOT}/pred/*_pred.npz")):

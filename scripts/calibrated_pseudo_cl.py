@@ -57,6 +57,8 @@ def main():
     p.add_argument("--apo", type=float, default=5.0)
     p.add_argument("--no_purify", action="store_true")
     p.add_argument("--coupled", action="store_true")
+    p.add_argument("--ratios_only", action="store_true",
+                   help="only compare exact and assumed bandpower moments, at three peak positions")
     p.add_argument("--test_sets", required=True)
     p.add_argument("--outdir", required=True)
     a = p.parse_args()
@@ -129,8 +131,9 @@ def main():
     KE, KB = A @ YE[obs], A @ YB[obs]
     x = np.cos(np.pi * (np.arange(a.K) + 0.5) / a.K)
     nod = 12.5 + 7.5 * x
-    ME = [(KE * peak(ell, q)) @ KE.T for q in nod]
-    MB = [(KB * peak(ell, q)) @ KB.T for q in nod]
+    if not a.ratios_only:
+        ME = [(KE * peak(ell, q)) @ KE.T for q in nod]
+        MB = [(KB * peak(ell, q)) @ KB.T for q in nod]
     E, B = slice(0, half), slice(half, 2 * half)
     pair = [(E, E), (E, B), (B, B)]
     start = np.arange(nl) ** 2  # first real mode of each l
@@ -147,6 +150,21 @@ def main():
                 blk[r][c] = lsum(M[i, k] * M[j, m] + M[i, m] * M[j, k])
                 blk[c][r] = blk[r][c].T
         return D @ mu, D @ np.block(blk) @ D.T
+
+    if a.ratios_only:
+        be = np.array([[2 + NLB * b, 3 + NLB * b] for b in keep], float)
+        nm = (2 * be + 1).sum(1) * np.mean(apo**2)
+        res = dict(f_sky=a.f_sky, purify=pur, band_ell=be.mean(1).tolist(), peaks={})
+        for q in (6.0, 12.5, 19.0):
+            mu, C = moments((KE * peak(ell, q)) @ KE.T + (KB * peak(ell, q)) @ KB.T)
+            t = peak(be, q).mean(1)
+            res["peaks"][str(q)] = dict(rms_ratio=(np.sqrt(np.diag(C)) / np.tile(t * np.sqrt(2 / nm), 2)).tolist(),
+                                        mean_ratio=(mu / np.tile(t, 2)).tolist())
+        os.makedirs(a.outdir, exist_ok=True)
+        with open(f"{a.outdir}/ratios_fsky{a.f_sky:g}{'' if pur else '_nopurify'}.json", "w") as f:
+            json.dump(res, f, indent=1)
+        print("ratios", a.f_sky, {k: [f"{x:.1f}" for x in v["rms_ratio"][:len(keep)]] for k, v in res["peaks"].items()})
+        return
 
     lnl = np.empty((a.K, a.K, data.shape[1]))
     for i in range(a.K):

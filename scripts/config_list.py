@@ -17,6 +17,10 @@ def gpu():
     out += [t(3, a, r) for a in ("spectral", "spin2") for r in R]
     out += [t(2, a, "fixed", f, "5") for a in ("spectral", "spin2") for f in ("1.0", "0.1")]
     out += [t(1, "spectral", "fixed", noise=n) for n in ("0", "5", "10", "15")]
+    # sigma_n = 1 hides the spectral tail below 4e-3 of the peak (dynamic-range control)
+    out += [t(2, a, "fixed", f, "1") for a in ("spectral", "spin2") for f in ("1.0", "0.1")]
+    # same configuration as the released v4b weights: checks this script against that campaign
+    out += [t(2, "spectral", "fresh", "0.1")]
     return out
 
 
@@ -24,14 +28,14 @@ def cpu():
     out = [t(2, "nnhealpix", r, f) for r in R for f in FSKY]
     out += [t(1, "nnhealpix", r, noise=n) for r in R for n in ("0", "5", "10", "15")]
     out += [t(3, "nnhealpix", r) for r in R]
-    out += [t(2, "nnhealpix", "fixed", f, "5") for f in ("1.0", "0.1")]
+    out += [t(2, "nnhealpix", "fixed", f, n) for n in ("5", "1") for f in ("1.0", "0.1")]
     return out
 
 
 def mlp():
     out = [t(2, "mlpcl", r, f) for r in R for f in FSKY] + [t(3, "mlpcl", r) for r in R]
     out += [t(1, "mlpcl", "fixed", noise=n) for n in ("0", "5", "10", "15")]
-    out += [t(2, "mlpcl", "fixed", f, "5") for f in ("1.0", "0.1")]
+    out += [t(2, "mlpcl", "fixed", f, n) for n in ("5", "1") for f in ("1.0", "0.1")]
     return out
 
 
