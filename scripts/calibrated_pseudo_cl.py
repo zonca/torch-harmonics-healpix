@@ -118,6 +118,12 @@ def main():
         D = np.block([[Bn, zero, zero], [zero, zero, Bn]])
         data = D @ np.concatenate([ee, eb, bb])
 
+    if a.coupled:  # only l < 38 enters the data vector: drop the other alm rows
+        cut = 38
+        rows = lrow < cut
+        A, D = A[rows], D.reshape(-1, 3, nl)[:, :, :cut].reshape(-1, 3 * cut)
+        nl, half, n = cut, cut**2, np.tile(2 * np.arange(cut) + 1.0, 2)
+
     # exact moments on the parameter grid
     ell, YE, YB = spin2_basis(NSIDE, LMAX)
     KE, KB = A @ YE[obs], A @ YB[obs]

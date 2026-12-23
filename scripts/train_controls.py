@@ -114,14 +114,18 @@ class PseudoClMLP(nn.Module):
                                  nn.ReLU(), nn.Linear(width, width), nn.ReLU(),
                                  nn.Linear(width, out_channels))
 
-    def forward(self, x):
+    def features(self, x):
+        """Spectral features of masked maps; no trainable weights involved."""
         a = torch.einsum("ekp,bp->bek", self.A, x.reshape(len(x), -1))
         cl = (a**2) @ self.P
         f = [torch.log(cl + 1e-12).flatten(1)]
         if self.pol:
             eb = (a[:, 0] * a[:, 1]) @ self.P
             f.append(eb / torch.sqrt(cl[:, 0] * cl[:, 1] + 1e-24))
-        return self.net(self.norm(torch.cat(f, 1)))
+        return torch.cat(f, 1)
+
+    def forward(self, f):
+        return self.net(self.norm(f))
 
 
 class WithMaskChannel(nn.Module):
@@ -232,6 +236,12 @@ def main():
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, patience=5, factor=0.1)
     gen_t = torch.Generator(dev).manual_seed(a.seed)
     _, y, draw_t = dataset(a.n_train, a.seed, gen_t)
+    if a.arch == "mlpcl":  # the features are fixed functions of the maps: compute them in bulk
+        def featurize(z):
+            with torch.no_grad():
+                return torch.cat([net.features(z[i:i + 2048]) for i in range(0, len(z), 2048)])
+        draw_maps, draw_t = draw_t, lambda: featurize(draw_maps())
+        xv, xt = featurize(xv), featurize(xt)
     x = draw_t()
 
     def predict(x):
