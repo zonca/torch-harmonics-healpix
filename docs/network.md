@@ -27,7 +27,7 @@ estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
 ## Symmetry
 
 The filters are isotropic, so the network has the symmetry of the problem: if the sky is rotated, the output
-does not change. This holds to about 1% of the scatter of the output, limited by the pixels and by the ReLU. Because
+does not change. This holds to a few per cent of the scatter of the output, limited by the pixels and by the ReLU. Because
 of it, the network needs few weights (0.15 million for N_side = 16) and few training maps.
 
 A mask breaks the symmetry, since the mask does not rotate with the sky. The network still uses isotropic filters, and
