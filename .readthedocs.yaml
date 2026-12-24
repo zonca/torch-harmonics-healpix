@@ -11,4 +11,4 @@ build:
     build:
       html:
         - npm run build --prefix docs
-        - mkdir -p $READTHEDOCS_OUTPUT && cp -r docs/dist $READTHEDOCS_OUTPUT/html
+        - mkdir -p $READTHEDOCS_OUTPUT/html && cp -r docs/dist/. $READTHEDOCS_OUTPUT/html/
