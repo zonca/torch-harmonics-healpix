@@ -32,7 +32,9 @@ class SpectralConv(nn.Module):
         self.isotropic = isotropic
         # (out, in, l), or (out, in, l, m, real and imaginary part)
         shape = (out_channels, in_channels, lmax) + (() if isotropic else (lmax, 2))
-        self.weight = nn.Parameter(torch.randn(shape) * (in_channels * (1 if isotropic else 2)) ** -0.5)
+        # small, so that the random part of the filters is soon negligible next to what they learn;
+        # the normalization that follows the convolution sets the scale of the output
+        self.weight = nn.Parameter(torch.randn(shape) / (in_channels * lmax))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         alm = self.sht(x)

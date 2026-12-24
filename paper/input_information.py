@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""How much information on the parameters survives in the input layer of each network?
+"""How much information on the parameters survives in the input layer of the networks?
 
-Both the SpectralCNN and the regression on the pseudo-spectra start from the harmonic
+The SpectralCNN and the regression on the pseudo-spectra start from the harmonic
 coefficients of the map computed in one pass, a = (4 pi / N_pix) Y^T d.  HEALPix pixels do not
 make the harmonics exactly orthogonal, so bright multipoles leak into faint ones, a = B alm.  For
-the noiseless full-sky maps of Test 2 this script computes the error of the best estimator that
-is given only
+the noiseless full-sky maps of Test 2 this script computes the error of the posterior mean given only
 
   alm47  the coefficients up to l = 47: B is invertible, so this must equal the exact posterior
-  alm32  the coefficients up to l = 32, the input of the SpectralCNN (exact posterior)
-  cl47   their EE and BB spectra, the input of the regression (Gaussian likelihood with the exact
-         mean and covariance, so the best estimator can only be better than this)
+  alm32  the coefficients up to l = 32, the input of the SpectralCNN. No network with this input
+         can do better
+  cl47   the EE and BB spectra of alm47, with a Gaussian likelihood that has their exact mean and
+         covariance. This is not a limit: the spectra are not Gaussian distributed, and the
+         regression, which learns their distribution, does better
 
-An error of a trained network above these values is lost in the training, not at the input.
 The leakage couples few modes, which splits the covariance into small independent blocks.
 
 Usage: python paper/input_information.py --test_sets $TS

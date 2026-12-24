@@ -92,8 +92,8 @@ def test_input_maps_are_the_band_limited_fields():
 def test_masked_pixels_are_ignored():
     torch.manual_seed(0)
     mask = torch.arange(768) < 200
-    net = SpectralCNN(8, 2, spins=(2,), mask=mask, channels=8).eval()
     x = torch.randn(3, 2, 768)
+    net = set_normalization(SpectralCNN(8, 2, spins=(2,), mask=mask, channels=8), x)
     with torch.no_grad():
         assert torch.equal(net(x), net(torch.where(mask, x, 1e3)))
         assert not torch.equal(net(x), net(torch.where(mask, 1.1 * x, x)))

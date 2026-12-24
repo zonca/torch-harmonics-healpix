@@ -12,7 +12,7 @@ comparisons are paired.
 | `nmt/nmt_*` | pseudo-spectrum fits: `standard`, `lnVar` (the same with parameter-dependent errors), `calibrated` | `pseudo_spectrum_fits.py` |
 | `nmt/ratios_*.json` | exact over assumed rms and mean of the bandpowers, for three peaks | `pseudo_spectrum_fits.py --ratios_only` |
 | `dynamic_range.json` | exact error against noise, and Fisher information by level of the spectrum | `dynamic_range.py` |
-| `input_information.json` | error of the best estimator that sees only the input of a network | `input_information.py` |
+| `input_information.json` | errors with only the coefficients up to l = 32, the input of the SpectralCNN, and with a Gaussian likelihood for the spectra | `input_information.py` |
 | `error_origin.json` | correlation of the errors of the networks with those of the optimum on noisy maps | `error_origin.py` |
 | `summary.json` | every statistic quoted in the paper | `summarize.py` |
 
