@@ -36,9 +36,10 @@ import re
 import sys
 
 import h5py
+import healpy as hp
 import numpy as np
 
-from benchmark.basis import scalar_basis, spin2_basis
+from benchmark.basis import _modes, scalar_basis, spin2_basis
 from benchmark.maps import add_test_noise
 
 NSIDE, LMAX, SIGMA_P = 16, 47, 5.0
@@ -79,26 +80,49 @@ class Report:
 
 # ------------------------------------------------------------------------------ maps
 
-def peak(ell, p):
-    """Spectrum of Tests 1 and 2, written independently of the other scripts."""
-    return np.exp(-0.5 * ((ell - p) / SIGMA_P) ** 2) + 1e-5
+def resolution(name):
+    """N_side of a configuration or of a run; it is in the name if it is not 16."""
+    m = re.search(r"_nside(\d+)", name)
+    return int(m[1]) if m else NSIDE
+
+
+def peak(ell, p, nside=NSIDE):
+    """Spectrum of Tests 1 and 2, written independently of the other scripts. Its scales are proportional to N_side."""
+    return np.exp(-0.5 * ((ell - p) / (SIGMA_P * nside / 16)) ** 2) + 1e-5
 
 
 class Harmonics:
-    """Least-squares harmonic coefficients of full-sky maps, and their noise variance."""
+    """Least-squares harmonic coefficients of full-sky maps, and their noise variance.
 
-    def __init__(self, pol):
+    With dense matrices at N_side = 16. They would be too large at 32: there the solution is iterative, 0.3 s for each map,
+    for noiseless polarization only.
+    """
+
+    def __init__(self, pol, nside=NSIDE, dense=True):
+        self.nside, self.lmax, self.analysis = nside, 3 * nside - 1, None
+        if not dense:
+            ell, m, self.unit = map(np.array, zip(*_modes(self.lmax, 2)))
+            self.ell, self.field, self.index = np.tile(ell, 2), np.repeat([0, 1], len(ell)), hp.Alm.getidx(self.lmax, ell, m)
+            self.noise = np.zeros(len(self.ell))
+            return
         if pol:
-            ell, YE, YB = spin2_basis(NSIDE, LMAX)
+            ell, YE, YB = spin2_basis(nside, self.lmax)
             self.ell, self.field, self.Y = np.tile(ell, 2), np.repeat([0, 1], len(ell)), np.hstack([YE, YB])
         else:
-            self.ell, self.Y = scalar_basis(NSIDE, LMAX)
+            self.ell, self.Y = scalar_basis(nside, self.lmax)
             self.field = np.zeros(len(self.ell), int)
         N = np.linalg.inv(self.Y.T @ self.Y)
         self.noise, self.analysis = np.diag(N), N @ self.Y.T
 
     def __call__(self, maps):
         """Coefficients [mode, map] and rms of what is left of each map outside the band limit."""
+        if self.analysis is None:
+            a, rest = [], []
+            for q, u in np.asarray(maps, float):
+                alm = hp.map2alm_lsq([0 * q, q, u], self.lmax, self.lmax, tol=1e-12, maxiter=100)[0]
+                rest.append(((hp.alm2map(alm, self.nside, self.lmax, pixwin=False)[1:] - np.array([q, u])) ** 2).mean() ** 0.5)
+                a.append(np.concatenate([(c[self.index] * self.unit.conj()).real / np.abs(self.unit) ** 2 for c in alm[1:]]))
+            return np.array(a).T, np.array(rest)
         x = np.asarray(maps, float).reshape(len(maps), -1).T
         a = self.analysis @ x
         dof = 1 - self.Y.shape[1] / self.Y.shape[0]
@@ -116,7 +140,7 @@ def check_maps(rep, name, harm, maps, cl, sigma):
     if sigma > 0:
         rep.sigma(g, "noise rms", ((rest / sigma).mean() - 1) / ((rest / sigma).std() / n**0.5))
     else:
-        rep.check(g, "power beyond the band limit", rest.max() < 1e-5 * np.abs(maps).max(), f"{rest.max():.1e}")
+        rep.check(g, "power beyond the band limit", rest.max() < (1e-5 if harm.nside == NSIDE else 1e-4) * np.abs(maps).max(), f"{rest.max():.1e}")
     z = a / np.sqrt(cl + sigma**2 * harm.noise[:, None])
     scores = []
     for f in np.unique(harm.field):
@@ -163,7 +187,7 @@ def expected(harm, test, lab, spectra=None):
     """Theoretical variance [mode, map] of the coefficients; lab is the grid index in Test 3."""
     if test == 3:
         return np.where((harm.field == 0)[:, None], spectra[0][lab][:, harm.ell].T, spectra[1][lab][:, harm.ell].T)
-    return peak(harm.ell[:, None], lab[:, harm.field].T)
+    return peak(harm.ell[:, None], lab[:, harm.field].T, harm.nside)
 
 
 def archive(root):
@@ -178,21 +202,27 @@ def archive(root):
         if os.path.exists(p):
             with h5py.File(p) as h:
                 yield f"t2_fsky{float(f):g}_noise0", 2, 0, h["maps"][:], h["ell_ep_bp"][:].astype(float)
+    p = os.path.join(root, "test2_cnn_nside32_fsky0.1.h5")
+    if os.path.exists(p):
+        with h5py.File(p) as h:
+            yield "t2_fsky0.1_noise0_nside32", 2, 0, h["maps"][:], h["ell_ep_bp"][:].astype(float)
     p = os.path.join(root, "test3_cnn.h5")
     if os.path.exists(p):
         with h5py.File(p) as h:
             yield "t3_fsky1_noise0", 3, 0, h["maps"][:], h["tau_spectrum_index"][:]
 
 
-def check_archive_and_simulator(rep, root, n_sim=1000):
-    """Both kinds of maps with the same checks; returns the labels of each configuration."""
+def check_archive_and_simulator(rep, root, n_sim=1000, n_slow=200):
+    """Both kinds of maps with the same checks, ``n_slow`` maps at N_side = 32; returns the labels of each configuration."""
     import torch
 
     from train import Simulator
     labels, seen, harm = {}, {}, {}
     for name, test, noise, maps, lab in archive(root):
-        h = harm.setdefault(test > 1, None) or Harmonics(test > 1)
-        harm[test > 1] = h
+        nside = resolution(name)
+        if (test > 1, nside) not in harm:
+            harm[test > 1, nside] = Harmonics(test > 1, nside, nside == NSIDE)
+        h, n = harm[test > 1, nside], len(maps) if nside == NSIDE else n_slow
         spectra, idx = None, lab
         if test == 3:
             tau, spectra = tau_spectra(root)
@@ -200,10 +230,10 @@ def check_archive_and_simulator(rep, root, n_sim=1000):
             rep.check("labels " + name, "tau equals the grid value", np.allclose(tau[idx], lab[:, 0], atol=1e-6))
             lab = lab[:, :1]
         labels[name] = lab
-        check_labels(rep, name, lab, *((0.03, 0.08) if test == 3 else (5, 20)))
+        check_labels(rep, name, lab, *((0.03, 0.08) if test == 3 else (5 * nside / 16, 20 * nside / 16)))
         key = maps[:, ..., :50].tobytes()
         if key not in seen:  # the noiseless maps of Test 2 may be the same at every sky fraction
-            check_maps(rep, "archive " + name, h, maps, expected(h, test, idx, spectra), noise)
+            check_maps(rep, "archive " + name, h, maps[:n], expected(h, test, idx[:n], spectra), noise)
             seen[key] = name
         for s in ((1, 5) if name == "t2_fsky1_noise0" else ()):
             check_maps(rep, f"archive t2_fsky1_noise{s}", h, add_test_noise(maps, s), expected(h, 2, idx), s)
@@ -211,13 +241,13 @@ def check_archive_and_simulator(rep, root, n_sim=1000):
         if name == "t2_fsky0.1_noise0":
             labels["t2_fsky0.1_noise1"] = labels["t2_fsky0.1_noise5"] = lab
         # the simulator, at labels of its own
-        for s in {1: (noise,), 2: (0, 1, 5) if name.startswith("t2_fsky1_") else (), 3: (0,)}[test]:
-            sim = Simulator(test, s, 1.0, root, torch.device("cpu"))
-            par = sim.parameters(n_sim, 99)
+        for s in {1: (noise,), 2: (0, 1, 5) if name.startswith("t2_fsky1_") else (0,) if nside > 16 else (), 3: (0,)}[test]:
+            sim = Simulator(test, s, 1.0, root, torch.device("cpu"), nside)
+            par = sim.parameters(n_sim if nside == NSIDE else n_slow, 99)
             x = sim.maps(par, torch.Generator().manual_seed(99)).numpy()
             # the row of the grid in Test 3; the simulator works in single precision, including the peaks
             use = np.abs(tau[None] - par).argmin(1) if test == 3 else par.astype(np.float32).astype(float)
-            check_maps(rep, f"simulator t{test}_noise{s}", h, x, expected(h, test, use, spectra), s)
+            check_maps(rep, f"simulator t{test}_noise{s}" + ("" if nside == NSIDE else f"_nside{nside}"), h, x, expected(h, test, use, spectra), s)
     return labels
 
 
@@ -286,7 +316,7 @@ def check_full_sky_errors(rep, exact, n=6000):
 
 # ------------------------------------------------------------------------------ runs
 
-NAME = re.compile(r"t(\d)_([a-z0-9]+)_([a-z0-9]+)_fsky([\d.]+)_noise([\d.]+)_seed(\d+)")
+NAME = re.compile(r"t(\d)_([a-z0-9]+)_([a-z0-9]+)_fsky([\d.]+)_noise([\d.]+(?:_nside\d+)?)_seed(\d+)")
 
 
 def expected_runs():
@@ -332,7 +362,8 @@ def check_run(rep, name, z, run, labels, exact):
     settings = dict(KT19 if kt19 else RECIPE[m[2]])
     settings["epochs"] *= 2 if m[3] == "long" else 1
     want = dict(settings, n_train=N_TRAIN, n_val=N_VAL, test=int(m[1]), arch=m[2], protocol=m[3],
-                f_sky=float(m[4]), noise=float(m[5]), seed=int(m[6]))
+                f_sky=float(m[4]), noise=float(m[5].split("_")[0]), nside=resolution(name), seed=int(m[6]))
+    run = {"nside": NSIDE, **run}  # the first runs do not name it
     for k, v in want.items():
         rep.check("runs", f"{name}: {k}", run[k] == v, f"is {run[k]}, not {v}")
     epoch, _, val, lr = map(list, zip(*run["history"]))
@@ -351,9 +382,10 @@ def check_run(rep, name, z, run, labels, exact):
     e = lambda k: 100 * np.abs(z[k + "_pred"].astype(float) / z[k + "_true"] - 1)
     rep.check("runs", f"{name}: stored test error", np.allclose(e("test").mean(0), run["test_error"], rtol=1e-4))
     rep.check("runs", f"{name}: validation error of the best epoch", np.isclose(run["val_error"], min(val), rtol=1e-6))
-    lab = np.random.default_rng(1234).uniform(5.0, 20.0, size=(N_VAL, int(m[1]) if m[1] != "3" else 1))
+    lo, hi = 5.0 * want["nside"] / 16, 20.0 * want["nside"] / 16
+    lab = np.random.default_rng(1234).uniform(lo, hi, size=(N_VAL, int(m[1]) if m[1] != "3" else 1))
     if m[1] != "3":
-        train = np.random.default_rng(int(m[6])).uniform(5.0, 20.0, size=(N_TRAIN, int(m[1])))
+        train = np.random.default_rng(int(m[6])).uniform(lo, hi, size=(N_TRAIN, int(m[1])))
         for k, other in (("validation", lab), ("test", t)):
             both = np.intersect1d(train[:, 0].astype(np.float32), other[:, 0].astype(np.float32))
             rep.check("runs", f"{name}: {k} maps in the training set", len(both) < 0.1 * len(other), f"{len(both)} labels")
@@ -431,7 +463,7 @@ def load_exact(root):
     """Finest exact posterior of each configuration."""
     out = {}
     for f in glob.glob(os.path.join(root, "exact", "*_reg0.0001.npz")):
-        m = re.search(r"exact_(t\d_fsky[\d.]+_noise[\d.]+)_K(\d+)_", f)
+        m = re.search(r"exact_(t\d_fsky[\d.]+_noise[\d.]+(?:_nside\d+)?)_K(\d+)_", f)
         if m[1] not in out or int(m[2]) > out[m[1]][0]:
             out[m[1]] = (int(m[2]), {k: v for k, v in np.load(f).items()})
     return {k: v for k, (_, v) in sorted(out.items())}

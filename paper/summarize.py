@@ -80,7 +80,7 @@ def final_fits(nmt):
 def main():
     exact, reg = {}, {}
     for f in glob.glob(f"{ROOT}/exact/*.npz"):
-        m = re.search(r"exact_t(\d)_fsky([\d.]+)_noise([\d.]+)_K(\d+)_reg([\de.-]+)\.npz", f)
+        m = re.search(r"exact_t(\d)_fsky([\d.]+)_noise([\d.]+(?:_nside\d+)?)_K(\d+)_reg([\de.-]+)\.npz", f)
         key = f"t{m[1]}_fsky{m[2]}_noise{m[3]}"
         reg[key, int(m[4]), float(m[5])] = f
         if float(m[5]) != 1e-4:
@@ -101,7 +101,7 @@ def main():
 
     runs: dict = {}
     for f in sorted(glob.glob(f"{ROOT}/networks/*_pred.npz")):
-        m = re.match(r"(t\d)_([a-z0-9]+)_([a-z0-9]+)_(fsky[\d.]+_noise[\d.]+)_seed(\d+)_pred", os.path.basename(f))
+        m = re.match(r"(t\d)_([a-z0-9]+)_([a-z0-9]+)_(fsky[\d.]+_noise[\d.]+(?:_nside\d+)?)_seed(\d+)_pred", os.path.basename(f))
         z = np.load(f)
         runs.setdefault((m[1], m[4], m[2], m[3]), []).append((int(m[5]), z["test_pred"], z["test_true"]))
         if "val_pred" in z:

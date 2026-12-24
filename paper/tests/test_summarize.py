@@ -20,6 +20,9 @@ def test_summary_statistics(tmp_path, monkeypatch):
              med=true * 0.985, sd=0.02 * true)
     for seed, f in ((1, 1.03), (2, 1.05)):
         np.savez(tmp_path / "networks" / f"t2_nnhealpix_stored_{tag}_seed{seed}_pred.npz", test_pred=true * f, test_true=true)
+    # another resolution is another configuration
+    np.savez(tmp_path / "exact" / f"exact_t2_{tag}_nside32_K48_reg0.0001.npz", truth=2 * true, mean=2.02 * true, med=2.02 * true, sd=true)
+    np.savez(tmp_path / "networks" / f"t2_nnhealpix_stored_{tag}_nside32_seed1_pred.npz", test_pred=2.04 * true, test_true=2 * true)
     monkeypatch.setattr(summarize, "ROOT", str(tmp_path))
     summarize.main()
     with open(tmp_path / "summary.json") as h:
@@ -28,6 +31,7 @@ def test_summary_statistics(tmp_path, monkeypatch):
     assert (e["K"], e["err"]) == (32, pytest.approx(2))  # the finest interpolation is used
     assert d["err"] == pytest.approx(4) and d["seed"] == pytest.approx(2**0.5) and d["n_seeds"] == 2
     assert d["bias"] == pytest.approx(4) and d["vs_exact"] == pytest.approx(2)
+    assert s["net"][f"t2_{tag}_nside32"]["nnhealpix_stored"]["vs_exact"] == pytest.approx(2) and s["exact"][f"t2_{tag}_nside32"]["K"] == 48
     assert s["paired"][f"t2_{tag}"]["nnhealpix_stored/exact"] == pytest.approx([2, 2, 2])
     assert s["extra"]["MedianDiff"] == "0.50"
 

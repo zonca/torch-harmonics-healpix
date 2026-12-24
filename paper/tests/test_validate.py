@@ -55,6 +55,17 @@ def test_training_simulator_passes_the_same_check(pol, noisy, test, sigma):
     assert failures((pol if test == 2 else noisy)[0], x, par, sigma=sigma, test=test) == []
 
 
+def test_iterative_analysis_agrees_with_the_dense_one(test_sets):
+    """It is the one used at N_side = 32; here at 8, where both are possible, on maps with peaks between 2.5 and 10."""
+    import h5py
+    with h5py.File(test_sets / "test2_cnn_nside8_fsky0.5.h5") as h:
+        maps, lab = h["maps"][:], h["ell_ep_bp"][:]
+    dense, slow = validate.Harmonics(True, 8), validate.Harmonics(True, 8, dense=False)
+    a, b = dense(maps)[0], slow(maps)[0]
+    assert np.array_equal(dense.ell, slow.ell) and np.abs(a - b).max() < 1e-3 * np.abs(a).max()
+    assert failures(slow, maps, lab) == [] and failures(slow, maps, lab[:, ::-1]) and failures(slow, 1.02 * maps, lab)
+
+
 MAP_MISTAKES = {
     "amplitude 1% high": lambda x, lab: (1.01 * x, lab),
     "sign of U (COSMO or IAU)": lambda x, lab: (x * np.array([1, -1])[None, :, None], lab),
