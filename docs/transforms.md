@@ -88,5 +88,6 @@ precision and with the default `lmax`:
 | scalar maps | 1.3 ms | 7 ms | 52 ms | 0.4 s |
 | pairs of Q and U | 3 ms | 13 ms | 170 ms | 0.9 s |
 
-From coefficients to maps it takes 1 to 4 times as long. On a CPU the transforms are as fast as healpy up to N_side of about 32, and
-slower at higher resolution: 3 times at N_side = 64, and 7 times at 128.
+From coefficients to maps it takes 1 to 4 times as long. On a CPU the library is faster than healpy only at low resolution: with
+eight threads, from maps to coefficients, 3 times faster at N_side = 16, but 1.6 times slower at 32, 3 times at 64, and 7 times
+at 128.
