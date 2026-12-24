@@ -37,8 +37,8 @@ estimates = net(qu)                            # (8, 3)
 
 <https://torch-harmonics-healpix.readthedocs.io>
 
+- [**Tutorial**](https://torch-harmonics-healpix.readthedocs.io/en/latest/tutorial/): start here if you have never trained a neural network
 - [Overview](https://torch-harmonics-healpix.readthedocs.io/en/latest/), with a list of cases where another library is a better choice
-- [A complete training](https://torch-harmonics-healpix.readthedocs.io/en/latest/example/): start here if you have never trained a network
 - [The network](https://torch-harmonics-healpix.readthedocs.io/en/latest/network/): what it does, input maps, how to train it, what to check
 - [Transforms](https://torch-harmonics-healpix.readthedocs.io/en/latest/transforms/): conventions, masks, power spectra, accuracy, memory
 - [Reference](https://torch-harmonics-healpix.readthedocs.io/en/latest/api/)

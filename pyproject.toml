@@ -25,7 +25,7 @@ Documentation = "https://torch-harmonics-healpix.readthedocs.io"
 Source = "https://github.com/zonca/torch-harmonics-healpix"
 
 [project.optional-dependencies]
-test = ["healpy>=1.18", "mypy", "pytest", "pytest-cov", "pytest-xdist", "scipy>=1.15"]
+test = ["healpy>=1.18", "matplotlib", "mypy", "pytest", "pytest-cov", "pytest-xdist", "scipy>=1.15"]
 paper = ["astropy", "camb", "h5py", "healpy>=1.18", "scipy>=1.15"]
 
 [tool.setuptools.dynamic]

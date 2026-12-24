@@ -17,6 +17,7 @@ npm ci --prefix docs && npm run build --prefix docs   # DOCS_SEARCH=off on a pro
 ```
 
 - After a change to `paper/train.py`, `paper/benchmark/`, or `src/`: `python paper/validate.py --test_sets $TS`.
+- After a change to the code in `docs/src/content/docs/tutorial.md`: `python docs/make_tutorial.py` runs it and writes its output and figures.
 - Documentation describes the present state only. History belongs to git.
 - No `.h5` or `.pt` files in git: test maps are on Zenodo, weights on Hugging Face.
 

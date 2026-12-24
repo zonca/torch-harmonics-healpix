@@ -16,7 +16,7 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: github }],
       // the search index needs a processor with AVX: DOCS_SEARCH=off npm run build
       pagefind: process.env.DOCS_SEARCH !== 'off',
-      sidebar: ['index', 'example', 'network', 'transforms', 'api'],
+      sidebar: ['index', 'tutorial', 'network', 'transforms', 'api'],
     }),
   ],
 });

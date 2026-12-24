@@ -14,6 +14,10 @@ description: "HEALPix maps in torch-harmonics: transforms and a convolutional ne
 The coefficients have the layout and the conventions of torch-harmonics, so all of its layers can be applied
 to HEALPix maps.
 
+:::tip[Never trained a neural network?]
+Start with [the tutorial](./tutorial/). It explains every step, from the simulated maps to an estimate with its error, and runs on a laptop.
+:::
+
 ## Installation
 
 ```bash
@@ -48,11 +52,7 @@ net = SpectralCNN(nside, n_out=3, spins=(2,)) # three parameters from Q and U
 estimates = net(qu)                           # (8, 3)
 ```
 
-Next: [the transforms](./transforms/), [the network](./network/), and [a complete training](./example/).
-
-If you have never trained a neural network, start with [the example](./example/): it goes from the simulations to the
-estimates in one page of code. Then read [what the network does](./network/#what-it-does) and
-[what to check before trusting a result](./network/#checks-before-trusting-a-result).
+Next: [the transforms](./transforms/) and [the network](./network/).
 
 ## When to use it
 

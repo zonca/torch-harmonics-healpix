@@ -56,7 +56,7 @@ different units, scale them to similar values.
 
 ## Training
 
-These settings work well for the problems of the paper. [The example](../example/) puts them together.
+These settings work well for the problems of the paper. [The tutorial](../tutorial/) shows a complete training, step by step.
 
 - **Standardize the targets** to zero mean and unit variance.
 - **Learning rate:** Adam with `torch.optim.lr_scheduler.OneCycleLR`, maximum 2e-3, batches of 256 maps. Smaller

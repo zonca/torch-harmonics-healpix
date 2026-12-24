@@ -75,6 +75,24 @@ def test_transform_examples_against_healpy():
     assert not names["maps"].is_complex()
 
 
+def test_tutorial(tmp_path):
+    """The complete tutorial, in about a minute. The output on the page is the one of a real run, up to small differences."""
+    tutorial = runpy.run_path(str(ROOT / "docs" / "make_tutorial.py"))
+    page = tutorial["PAGE"].read_text()
+    on_page = [block[3] or "" for block in tutorial["BLOCK"].finditer(page)]
+    printed = tutorial["run"](page, tmp_path)
+    number = r"\d+\.?\d*"
+    assert [re.sub(number, "#", text) for text in printed] == [re.sub(number, "#", text) for text in on_page]
+    weights, training, comparison, result = [
+        ([float(x) for x in re.findall(number, new)], [float(x) for x in re.findall(number, old)])
+        for new, old in zip(printed, on_page) if new]
+    assert weights[0] == weights[1]
+    assert np.allclose(training[0][-2:], training[1][-2:], atol=0.05)  # the errors of the last epoch
+    assert np.allclose(comparison[0], comparison[1], atol=0.05)
+    assert np.allclose(result[0], result[1], atol=0.3)
+    assert [f.name for f in sorted(tmp_path.iterdir())] == re.findall(r"assets/(tutorial-\d\.png)", page)
+
+
 @pytest.mark.parametrize("option", [(), ("--polarization",)])
 def test_example_script(option, monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["spectrum_peak.py", "--maps", "128", "--epochs", "1", *option])
