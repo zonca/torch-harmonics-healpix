@@ -25,6 +25,7 @@ jobs:
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install -e ".[test]"
       - run: mypy
+      - run: python examples/spectrum_peak.py --maps 512 --epochs 2
       - run: pytest tests --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
 
   documentation:
@@ -38,8 +39,8 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[test,docs]"
-      - run: mkdocs build --strict
+      - run: pip install -e ".[docs]"
+      - run: zensical build --strict -f mkdocs.yml
 
   paper:
     # each group is one job, so that they run at the same time

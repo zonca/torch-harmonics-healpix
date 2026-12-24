@@ -48,7 +48,7 @@ class SpectralCNN(nn.Module):
     """Parameters from HEALPix maps, with convolutions in harmonic space.
 
     The maps are projected on the spherical harmonics of their spin, which uses every observed
-    pixel, and go through ``blocks`` layers of :class:`SpectralConv`, batch normalization, and ReLU. The
+    pixel, and go through ``blocks`` layers of ``SpectralConv``, batch normalization, and ReLU. The
     averages of the last channels over the sphere are the input of a small fully connected network.
     With isotropic filters and no mask the output does not change if the sky is rotated.
 
@@ -61,8 +61,9 @@ class SpectralCNN(nn.Module):
             are set to zero, and the mask is given to the network as one more channel. The network
             is trained for this mask.
         lmax: number of degrees used, from 0 to ``lmax - 1``. The default is ``2 * nside + 1``.
-        channels, blocks: size of the network.
-        isotropic: see :class:`SpectralConv`.
+        channels: number of channels of each convolution.
+        blocks: number of convolutions.
+        isotropic: see ``SpectralConv``.
 
     Shape:
         ``(batch, maps, npix)`` to ``(batch, n_out)``, with one map for each spin 0 and two for each spin 2.

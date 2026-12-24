@@ -1,0 +1,74 @@
+# The network
+
+`SpectralCNN` estimates a few parameters from one or more HEALPix maps.
+
+```python
+from torch_harmonics_healpix import SpectralCNN
+
+net = SpectralCNN(
+    nside=16,
+    n_out=2,          # number of parameters
+    spins=(0, 2),     # T, Q, U
+    mask=mask,        # observed pixels, or None
+)
+estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
+```
+
+## What it does
+
+1. **Input.** The maps are transformed to harmonic coefficients, up to degree \(2 N_{\rm side}\), and evaluated on
+   a latitude-longitude grid. Q and U become maps of E and B, which are scalars. All the observed pixels
+   contribute; nothing is interpolated.
+2. **Convolutions.** Each block is a [`SpectralConv`](api.md), batch normalization, and ReLU. A convolution on the
+   sphere multiplies each harmonic coefficient by a number that depends only on the degree \(\ell\). These numbers
+   are the weights of the network, one for each degree and each pair of input and output channels.
+3. **Output.** The mean of each channel over the sphere, weighted by area, goes into two fully connected layers.
+
+## Symmetry
+
+The filters are isotropic, so the network has the symmetry of the problem: if the sky is rotated, the output
+does not change. This holds to about 1% of the scatter of the output, limited by the pixels and by the ReLU. Because
+of it, the network needs few weights (0.1 million for the default size) and few training maps.
+
+A mask breaks the symmetry, since the mask does not rotate with the sky. The network still uses isotropic filters, and
+receives the mask as one more input channel.
+
+With `isotropic=False` there is one complex weight for each \((\ell, m)\), and the network can treat the poles and
+the equator differently. This is useful if the data depend on the coordinates, for example with a scanning pattern.
+There are 65 times more weights.
+
+## The input maps
+
+`spins` lists the fields, in the order of the channels. Zero is a scalar map, and 2 a pair of Q and U.
+
+| Data | `spins` | Shape of the input |
+|---|---|---|
+| temperature | `(0,)` | `(batch, 1, npix)` |
+| polarization | `(2,)` | `(batch, 2, npix)` |
+| T, Q, U | `(0, 2)` | `(batch, 3, npix)` |
+| polarization at three frequencies | `(2, 2, 2)` | `(batch, 6, npix)` |
+
+There is no normalization of the input: the first batch normalization takes care of it. If the fields have very
+different units, scale them to similar values.
+
+## Training
+
+These settings work well for the problems of the paper. [The example](example.md) puts them together.
+
+- **Standardize the targets** to zero mean and unit variance.
+- **Learning rate:** Adam with `torch.optim.lr_scheduler.OneCycleLR`, maximum 2e-3, batches of 256 maps. Smaller
+  batches make the batch normalization noisier, which limits the accuracy.
+- **New maps at each epoch.** If the maps are simulations, draw them again at every epoch with
+  [`InverseHealpixSHT`](transforms.md), instead of storing them: on a GPU it takes a small fraction of the time.
+- **No dropout and no weight decay.** With new maps at each epoch there is nothing to overfit.
+- **One network for each mask.** The network learns the effects of the mask it is trained with.
+
+With the mean squared error as the loss, the output is an estimate of the *posterior mean* of the parameters, with the
+distribution of the training parameters as the prior.
+
+## Limits
+
+- The network sees degrees up to `lmax - 1`. Raise `lmax` if there is information at smaller scales; the
+  degrees above \(2 N_{\rm side}\) are less accurate.
+- The memory of a training grows as `lmax`². A batch of 256 maps at the default size, for N_side = 16,
+  needs 5 GB.

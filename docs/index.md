@@ -1,3 +1,57 @@
 # torch-harmonics-healpix
 
-HEALPix maps in torch-harmonics.
+[HEALPix](https://healpix.sourceforge.io) maps in [torch-harmonics](https://github.com/NVIDIA/torch-harmonics):
+
+- **Spherical harmonic transforms** of HEALPix maps in PyTorch, for scalar fields and for Stokes Q and U.
+  They run in batches on CPU or GPU, are differentiable, and give the same numbers as healpy.
+- **`SpectralCNN`**, a convolutional network for the sphere with its convolutions in harmonic space. It
+  estimates parameters from HEALPix maps, with any mask, and does not depend on the orientation of the sky.
+
+The coefficients have the layout and the conventions of torch-harmonics, so all of its layers can be applied
+to HEALPix maps.
+
+## Installation
+
+```bash
+pip install git+https://github.com/zonca/torch-harmonics-healpix
+```
+
+This installs torch and torch-harmonics if they are missing. For a specific CPU or CUDA build of torch, install
+it first, following [pytorch.org](https://pytorch.org/get-started/locally/). healpy is not needed.
+
+## In one minute
+
+```python
+import torch
+from torch_harmonics_healpix import HealpixSHT, InverseHealpixSHT, SpectralCNN
+
+nside = 16
+maps = torch.randn(8, 12 * nside**2)          # 8 maps, RING ordering
+
+alm = HealpixSHT(nside)(maps)                 # complex, (8, lmax, mmax) = (8, 48, 48)
+back = InverseHealpixSHT(nside)(alm)          # (8, 3072), band-limited
+
+qu = torch.randn(8, 2, 12 * nside**2)         # Stokes Q and U
+eb = HealpixSHT(nside, spin=2)(qu)            # E and B, (8, 2, 48, 48)
+
+net = SpectralCNN(nside, n_out=3, spins=(2,)) # three parameters from Q and U
+estimates = net(qu)                           # (8, 3)
+```
+
+Next: [the transforms](transforms.md), [the network](network.md), and [a complete training](example.md).
+
+## When to use it
+
+| You want to | Use |
+|---|---|
+| put a harmonic transform of HEALPix maps in a network or in a loss, on a GPU | this library |
+| estimate parameters from low-resolution maps, N_side up to about 128 | this library |
+| transform single maps at high resolution, N_side of 512 or more | [healpy](https://healpy.readthedocs.io) or [ducc](https://gitlab.mpcdf.mpg.de/mtr/ducc) |
+| work on latitude-longitude grids | [torch-harmonics](https://github.com/NVIDIA/torch-harmonics) |
+
+## Citation
+
+The library was written for the paper *Spectral and pixel-space convolutional networks for CMB parameter
+estimation on HEALPix maps* (A. Zonca, in preparation), which measures how close the network gets to the
+optimal estimate. The code of the paper is in the directory
+[`paper/`](https://github.com/zonca/torch-harmonics-healpix/tree/main/paper) of the repository.

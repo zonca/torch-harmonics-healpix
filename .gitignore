@@ -7,7 +7,8 @@ dist/
 .coverage
 .venv/
 
-# documentation built by mkdocs
+# documentation built by zensical
+.cache/
 site/
 
 # data and weights: on Zenodo and Hugging Face

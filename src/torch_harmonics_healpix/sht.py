@@ -95,8 +95,9 @@ class HealpixSHT(_HealpixTransform):
 
     Args:
         nside: resolution of the maps.
-        lmax, mmax: number of degrees and orders, as in torch-harmonics: the highest degree is
-            ``lmax - 1``. The default is ``3 * nside``.
+        lmax: number of degrees, as in torch-harmonics: the highest degree is ``lmax - 1``. The
+            default is ``3 * nside``.
+        mmax: number of orders, by default ``lmax``.
         spin: 0 for scalar maps, 2 for Stokes Q and U (HEALPix polarization convention).
         dtype: precision of the transform, ``torch.float32`` or ``torch.float64``.
 
@@ -128,7 +129,7 @@ class HealpixSHT(_HealpixTransform):
 class InverseHealpixSHT(_HealpixTransform):
     """HEALPix maps in RING ordering from harmonic coefficients, as ``healpy.alm2map``.
 
-    The arguments and the shapes are those of :class:`HealpixSHT`, with input and output exchanged.
+    The arguments and the shapes are those of ``HealpixSHT``, with input and output exchanged.
     The synthesis is exact at any resolution of the map.
     """
 
