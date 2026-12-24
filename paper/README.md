@@ -74,7 +74,7 @@ maps, and can check that the code still reproduces them. Figures and tables are 
 | `make_test_sets.py` | the archived test sets |
 | `train.py`, `run_list.py` | trainings, and the list of them |
 | `exact_posterior.py`, `pseudo_spectrum_fits.py` | estimators without training |
-| `input_information.py` | the best error possible with the input of the SpectralCNN |
+| `input_information.py` | the best error possible with all the multipoles, with those up to 2 N_side, and with the spectra |
 | `error_origin.py` | what the networks miss, map by map |
 | `rotations.py` | how much of the errors depends on the orientation of the sky |
 | `dynamic_range.py` | role of the faint multipoles |

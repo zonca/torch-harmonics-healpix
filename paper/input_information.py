@@ -7,8 +7,8 @@ make the harmonics exactly orthogonal, so bright multipoles leak into faint ones
 the noiseless full-sky maps of Test 2 this script computes the error of the posterior mean given only
 
   alm47  the coefficients up to l = 47: B is invertible, so this must equal the exact posterior
-  alm32  the coefficients up to l = 32, the input of the SpectralCNN. No network with this input
-         can do better
+  alm32  the coefficients up to l = 2 N_side = 32, where the HEALPix transforms are accurate: the
+         difference is what a network would lose without the higher multipoles
   cl47   the EE and BB spectra of alm47, with a Gaussian likelihood that has their exact mean and
          covariance. This is not a limit: the spectra are not Gaussian distributed, and the
          regression, which learns their distribution, does better

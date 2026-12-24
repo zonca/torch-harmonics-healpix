@@ -16,7 +16,7 @@ estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
 
 ## What it does
 
-1. **Input.** The maps are transformed to harmonic coefficients, up to degree \(2 N_{\rm side}\), and evaluated on
+1. **Input.** The maps are transformed to harmonic coefficients, up to degree \(3 N_{\rm side} - 1\), and evaluated on
    a latitude-longitude grid. Q and U become maps of E and B, which are scalars. All the observed pixels
    contribute; nothing is interpolated.
 2. **Convolutions.** Each block is a [`SpectralConv`](api.md), batch normalization, and ReLU. A convolution on the
@@ -28,14 +28,14 @@ estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
 
 The filters are isotropic, so the network has the symmetry of the problem: if the sky is rotated, the output
 does not change. This holds to about 1% of the scatter of the output, limited by the pixels and by the ReLU. Because
-of it, the network needs few weights (0.1 million for the default size) and few training maps.
+of it, the network needs few weights (0.15 million for N_side = 16) and few training maps.
 
 A mask breaks the symmetry, since the mask does not rotate with the sky. The network still uses isotropic filters, and
 receives the mask as one more input channel.
 
 With `isotropic=False` there is one complex weight for each \((\ell, m)\), and the network can treat the poles and
 the equator differently. This is useful if the data depend on the coordinates, for example with a scanning pattern.
-There are 65 times more weights.
+For N_side = 16 there are about 50 times more weights.
 
 ## The input maps
 
@@ -68,7 +68,8 @@ distribution of the training parameters as the prior.
 
 ## Limits
 
-- The network sees degrees up to `lmax - 1`. Raise `lmax` if there is information at smaller scales; the
-  degrees above \(2 N_{\rm side}\) are less accurate.
+- The network sees degrees up to `lmax - 1`. Lower `lmax` if your maps have no information at small scales: the
+  training is faster. The transform of the maps is approximate above degree \(2 N_{\rm side}\), but these degrees can
+  still help.
 - The memory of a training grows as `lmax`². A batch of 256 maps at the default size, for N_side = 16,
-  needs 5 GB.
+  needs 7 GB.
