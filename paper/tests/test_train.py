@@ -2,6 +2,7 @@
 
 import fcntl
 import json
+import os
 import re
 import sys
 import types
@@ -245,6 +246,44 @@ def test_interrupted_run_resumes_and_locked_run_is_skipped(test_sets, tmp_path, 
         assert [q[3] for q in r["history"]][1:] == pytest.approx(rates[steps - 1::steps])
     run_main(train, *args)
     assert "done already" in capsys.readouterr().out
+
+
+def test_checkpoint_with_other_validation_maps_is_refused(test_sets, tmp_path, monkeypatch):
+    """A run that continues on other validation maps would compare its epochs on different maps."""
+    args = (*SMALL, "--arch", "nnhealpix", "--protocol", "fresh", "--epochs", 2, "--test_sets", test_sets, "--outdir", tmp_path)
+
+    def stop(src, dst):
+        os.rename(src, dst)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as mp:
+        mp.setattr(train.os, "replace", stop)
+        with pytest.raises(KeyboardInterrupt):
+            run_main(train, *args)
+    with monkeypatch.context() as mp:
+        mp.setattr(train, "VAL_SEED", train.VAL_SEED + 1)
+        with pytest.raises(RuntimeError, match="validation error of the checkpoint"):
+            run_main(train, *args)
+    run_main(train, *args)
+    assert (tmp_path / "t2_nnhealpix_fresh_fsky0.05_noise0_seed42.json").exists()
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs a GPU")
+def test_run_moves_between_cpu_and_gpu(test_sets, tmp_path, monkeypatch):
+    """The checkpoint of a CPU is accepted by a GPU: both have the same validation maps."""
+    args = (*SMALL, "--arch", "nnhealpix", "--protocol", "stored", "--epochs", 2, "--test_sets", test_sets, "--outdir", tmp_path)
+
+    def stop(src, dst):
+        os.rename(src, dst)
+        raise KeyboardInterrupt
+
+    with monkeypatch.context() as mp:
+        mp.setattr(train.os, "replace", stop)
+        mp.setattr(train.torch.cuda, "is_available", lambda: False)
+        with pytest.raises(KeyboardInterrupt):
+            run_main(train, *args)
+    run_main(train, *args)
+    assert json.loads((tmp_path / "t2_nnhealpix_stored_fsky0.05_noise0_seed42.json").read_text())["device"] == "cuda"
 
 
 def test_spectrum_regression_learns(test_sets, tmp_path):

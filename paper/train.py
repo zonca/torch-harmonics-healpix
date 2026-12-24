@@ -201,8 +201,11 @@ def main():
     if deviation > 10:
         raise RuntimeError(f"{name}: simulated maps differ from the archived ones by {deviation:.0f} sigma")
     val_par, train_par = sim.parameters(a.n_val, VAL_SEED), sim.parameters(a.n_train, a.seed)
-    x_val = sim.maps(val_par, torch.Generator(device).manual_seed(VAL_SEED))
-    source = sim if fresh else Simulator(a.test, a.noise, a.f_sky, a.test_sets, torch.device("cpu"))
+    # a CPU and a GPU draw different random numbers from the same seed: the maps that must not change
+    # if a run is resumed on another device, for validation and of the stored protocols, come from the CPU
+    cpu = Simulator(a.test, a.noise, a.f_sky, a.test_sets, torch.device("cpu"))
+    x_val = cpu.maps(val_par, torch.Generator("cpu").manual_seed(VAL_SEED)).to(device)
+    source = sim if fresh else cpu
     gen = torch.Generator(source.device).manual_seed(a.seed)
 
     # the networks predict parameters of zero mean and unit variance; for KT19 only tau is rescaled
@@ -242,6 +245,9 @@ def main():
         for q, k in ((net, "net"), (optimizer, "optimizer"), (schedule, "schedule")):
             q.load_state_dict(c[k])
         best, best_state, bad, history = c["best"], c["best_state"], c["bad"], c["history"]
+        val = float(percent_error(predict(x_val), val_par).mean())
+        if abs(val / history[-1][2] - 1) > 1e-3:
+            raise RuntimeError(f"{name}: the validation error of the checkpoint is {val:.4f}%, not {history[-1][2]:.4f}%")
         gen.manual_seed(a.seed + 1000 * (len(history) + 1))
         print("resumed at epoch", len(history) + 1, flush=True)
     for epoch in range(len(history) + 1, s["epochs"] + 1):
