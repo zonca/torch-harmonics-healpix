@@ -142,7 +142,8 @@ def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
     assert all(not (c[1] == drawn[0][1]).all() for c in drawn[1:])
     r = json.loads((tmp_path / f"t2_nnhealpix_{protocol}_fsky0.05_noise0_seed42.json").read_text())
     assert len(r["history"]) == 3 and r["maps_seen"] == 96 * draws
-    assert r["batch"] == (32 if protocol == "kt19" else 256)
+    settings = train.KT19 if protocol == "kt19" else train.RECIPE["nnhealpix"]
+    assert (r["batch"], r["lr"]) == (settings["batch"], settings["lr"])
 
 
 @pytest.mark.parametrize("arch", list(train.RECIPE))
@@ -232,9 +233,10 @@ def test_interrupted_run_resumes_and_locked_run_is_skipped(test_sets, tmp_path, 
     r = json.loads((tmp_path / f"{tag}.json").read_text())
     assert [q[0] for q in r["history"]] == [1, 2, 3, 4]
     if protocol != "kt19":  # the learning rate continues where it was
-        want = torch.optim.lr_scheduler.OneCycleLR(torch.optim.Adam([torch.zeros(1)]), r["lr"], total_steps=4)
-        rates = [want.get_last_lr()[0] for _ in range(4) if want.optimizer.step() or want.step() or True]
-        assert [q[3] for q in r["history"]][1:] == pytest.approx(rates[:3])
+        steps = -(-96 // r["batch"])  # in one epoch
+        want = torch.optim.lr_scheduler.OneCycleLR(torch.optim.Adam([torch.zeros(1)]), r["lr"], total_steps=4 * steps)
+        rates = [want.get_last_lr()[0] for _ in range(3 * steps) if want.optimizer.step() or want.step() or True]
+        assert [q[3] for q in r["history"]][1:] == pytest.approx(rates[steps - 1::steps])
     run_main(train, *args)
     assert "done already" in capsys.readouterr().out
 

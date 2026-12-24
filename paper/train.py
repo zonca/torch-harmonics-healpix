@@ -42,7 +42,7 @@ N_TRAIN, N_VAL, VAL_SEED = 100_000, 10_000, 1234
 RECIPE = {  # chosen on the validation maps of Test 2
     "spectral": dict(epochs=60, batch=256, lr=2e-3),
     "general": dict(epochs=60, batch=256, lr=2e-3),  # SpectralCNN with one complex weight for each (l, m)
-    "nnhealpix": dict(epochs=200, batch=256, lr=2e-3),
+    "nnhealpix": dict(epochs=400, batch=32, lr=1e-3),
     "regression": dict(epochs=60, batch=256, lr=2e-3),
 }
 KT19 = dict(epochs=150, batch=32, lr=1e-3, patience=5, stop=20)

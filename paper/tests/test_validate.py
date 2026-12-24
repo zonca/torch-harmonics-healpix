@@ -127,6 +127,8 @@ def campaign(tmp_path_factory):
     for d in ("networks", "exact", "nmt"):
         (root / d).mkdir()
     truth, s = rng.uniform(5, 20, (1000, 2)), 0.4
+    settings = validate.RECIPE["nnhealpix"]
+    n, steps = settings["epochs"], -(-100000 // settings["batch"])
     m, sd = posterior(truth + s * rng.standard_normal(truth.shape), s)
     np.savez(root / "exact" / f"exact_{CFG}_K32_reg0.0001.npz", truth=truth, mean=m, sd=sd, med=m)
     val_true = np.random.default_rng(1234).uniform(5, 20, (10000, 2))
@@ -134,13 +136,13 @@ def campaign(tmp_path_factory):
         f = lambda t: 1 + 0.05 * rng.standard_normal(t.shape)
         val_pred = posterior(val_true + s * rng.standard_normal(val_true.shape), s)[0] * f(val_true)
         best = float(100 * np.abs(val_pred / val_true - 1).mean())
-        loss = [best * (1 + 1 / (i + 1)) for i in range(195)] + [best, *[1.01 * best] * 4]
-        rates = [validate.one_cycle(i + 1, 200, 2e-3, 391) for i in range(200)]
+        loss = [best * (1 + 1 / (i + 1)) for i in range(n - 5)] + [best, *[1.01 * best] * 4]
+        rates = [validate.one_cycle(i + 1, n, settings["lr"], steps) for i in range(n)]
         test_pred = m * f(m)
         np.savez(root / "networks" / f"{RUN}{seed}_pred.npz", test_pred=test_pred, test_true=truth, val_pred=val_pred, val_true=val_true)
-        run = dict(validate.RECIPE["nnhealpix"], n_train=100000, n_val=10000, test=2, arch="nnhealpix", protocol="fresh",
+        run = dict(settings, n_train=100000, n_val=10000, test=2, arch="nnhealpix", protocol="fresh",
                    f_sky=0.1, noise=0.0, seed=seed, history=[[i + 1, 1.0, *q] for i, q in enumerate(zip(loss, rates))],
-                   maps_seen=20000000, val_error=best, archive_deviation=3.0,
+                   maps_seen=n * 100000, val_error=best, archive_deviation=3.0,
                    test_error=(100 * np.abs(test_pred / truth - 1)).mean(0).tolist())
         (root / "networks" / f"{RUN}{seed}.json").write_text(json.dumps(run))
     return root
@@ -208,7 +210,7 @@ CAMPAIGN_MISTAKES = {
     "smaller training set": lambda r: edit_run(r, n_train=lambda q: 50000),
     "other noise than the file name": lambda r: edit_run(r, noise=lambda q: 5.0),
     "stored maps counted as fresh": lambda r: edit_run(r, maps_seen=lambda q: 100000),
-    "stopped too early": lambda r: edit_run(r, history=lambda q: q["history"][:197], maps_seen=lambda q: 19700000),
+    "stopped too early": lambda r: edit_run(r, history=lambda q: q["history"][:-3], maps_seen=lambda q: q["maps_seen"] - 300000),
     "training that did not converge": lambda r: edit_run(r, history=lambda q: [*q["history"][:-3], *([*h[:2], 1.1 * q["val_error"], h[3]] for h in q["history"][-3:])]),
     "maps that differ from the archive": lambda r: edit_run(r, archive_deviation=lambda q: 8.0),
     "network of the last epoch": lambda r: edit_run(r, val_error=lambda q: q["history"][-1][2]),
