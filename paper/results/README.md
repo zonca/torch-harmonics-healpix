@@ -12,13 +12,14 @@ comparisons are paired.
 | `nmt/nmt_*` | pseudo-spectrum fits: `standard`, `lnVar` (the same with parameter-dependent errors), `calibrated` | `pseudo_spectrum_fits.py` |
 | `nmt/ratios_*.json` | exact over assumed rms and mean of the bandpowers, for three peaks | `pseudo_spectrum_fits.py --ratios_only` |
 | `dynamic_range.json` | exact error against noise, and Fisher information by level of the spectrum | `dynamic_range.py` |
-| `input_information.json` | errors with only the coefficients up to l = 32, the input of the SpectralCNN, and with a Gaussian likelihood for the spectra | `input_information.py` |
+| `input_information.json` | best possible errors with only the coefficients up to l = 2 N_side = 32, and with a Gaussian likelihood for the spectra | `input_information.py` |
 | `error_origin.json` | correlation of the errors of the networks with those of the optimum on noisy maps | `error_origin.py` |
 | `rotations.json` | error of the networks, the same averaged over 8 orientations of each map, and share of the squared error that depends on the orientation | `rotations.py` |
 | `summary.json` | every statistic quoted in the paper | `summarize.py` |
 
 **Names of the networks:** `t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}`. The networks are `spectral`,
-`general`, `nnhealpix`, and `regression`; the protocols `fresh`, `stored`, and `kt19`.
+`general`, `nnhealpix`, and `regression`; the protocols `fresh`, `long`, `stored`, and `kt19`
+(see `train.py`).
 
 **Names of the references:** `K{n}` is the number of Chebyshev nodes for each parameter, and `reg{x}` the rms of the
 regularizing noise. The summary uses the largest K; the smaller ones document the convergence. `apo5` is the
