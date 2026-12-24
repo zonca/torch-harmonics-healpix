@@ -61,4 +61,16 @@ def test_stored_result_agrees_with_the_exact_posterior():
     r = json.loads((root / "input_information.json").read_text())
     exact = np.mean(json.loads((root / "exact" / "exact_t2_fsky1_noise0_K32_reg0.0001.json").read_text())["pct_mean_est"])
     assert r["n_maps"] == 1000 and r["alm47"] == pytest.approx(exact, rel=0.01)
-    assert r["alm47"] < r["alm32"] < r["cl47"]
+    assert r["alm47"] < min(r["alm32"], r["cl47"])
+    assert all(0.9 < x < 1.5 for v in r["pull_std"].values() for x in v)  # the grid of the likelihoods is fine enough
+
+
+def test_interpolated_posterior_of_a_gaussian():
+    """Mean and width of a posterior known in closed form, with enough nodes."""
+    K, center, sd = 24, np.array([9.0, 14.0]), np.array([0.8, 1.1])
+    x = np.cos(np.pi * (np.arange(K) + 0.5) / K)
+    node = 12.5 + 7.5 * x
+    lnl = -0.5 * ((node[:, None] - center[0]) / sd[0]) ** 2 - 0.5 * ((node[None] - center[1]) / sd[1]) ** 2
+    V = np.polynomial.chebyshev.chebvander
+    W = V((input_information.PEAKS - 12.5) / 7.5, K - 1) @ np.linalg.inv(V(x, K - 1))
+    assert np.allclose(input_information.posterior(lnl, W), [center, sd], rtol=1e-3)

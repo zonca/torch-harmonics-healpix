@@ -68,7 +68,9 @@ def final_fits(nmt):
     out = {}
     for cfg, r in runs.items():
         r = sorted((q for q in r if max(q[1]["pull_std"]) < 2), key=lambda q: q[0])
-        if r:
+        if not r:
+            print(f"fit {cfg}: LEFT OUT, no run with enough Chebyshev nodes")
+        else:
             out[cfg] = dict(K=r[-1][0], err=r[-1][1]["calibrated"], standard=r[-1][1]["standard"],
                             pull_std=r[-1][1]["pull_std"],
                             change=r[-1][1]["calibrated"] - r[-2][1]["calibrated"] if len(r) > 1 else None)

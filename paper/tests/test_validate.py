@@ -223,6 +223,7 @@ CAMPAIGN_MISTAKES = {
     "noise not shared with the reference": lambda r: edit_pred(r, test_pred=lambda z: z["test_true"] + 0.4 * np.random.default_rng(6).standard_normal((1000, 2))),
     "constant learning rate": lambda r: edit_run(r, history=lambda q: [[*h[:3], 2e-3] for h in q["history"]]),
     "result without its history": lambda r: (r / "networks" / f"{RUN}42.json").unlink(),
+    "fit interpolated on too few nodes": lambda r: (r / "input_information.json").write_text(json.dumps({"pull_std": {"cl47": [1.1, 440.0]}})),
     "result missing from the summary": lambda r: shutil.copy(r / "networks" / f"{RUN}123_pred.npz", r / "networks" / "t2_nnhealpix_stored_fsky0.1_noise0_seed42_pred.npz"),
 }
 

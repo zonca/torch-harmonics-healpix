@@ -9,7 +9,7 @@ The files are archived at https://doi.org/10.5281/zenodo.25252749, 1000 maps per
   test3_tau_grid.fits                       5000 pairs of CAMB spectra and their values of tau
 
 The maps of Tests 2 and 3 are stored without the mask. The second column of tau_spectrum_index is
-the row of the grid. (The archive has other files too, which the paper does not use.)
+the row of the grid. TEST_SETS.md describes the files for the users of the archive.
 
 Usage:
   python paper/make_test_sets.py DIR           write the files; computes the CAMB grid if it is missing
@@ -24,7 +24,7 @@ import h5py
 import numpy as np
 from astropy.io import fits
 
-from benchmark.maps import LMAX, PEAK_RANGE, TAU_RANGE, camb_spectra, peak_spectrum, polarization_map, scalar_map, sky_mask
+from benchmark.maps import LMAX, NSIDE, PEAK_RANGE, TAU_RANGE, camb_spectra, peak_spectrum, polarization_map, scalar_map, sky_mask
 
 N_MAPS, SEED = 1000, 9999
 N_GRID, GRID_SEED = 5000, 142
@@ -62,6 +62,20 @@ def make_sets(grid, n_maps):
     yield "test3_cnn.h5", dict(maps=maps, tau_spectrum_index=np.stack([tau[row], row], 1), mask=sky_mask(1).astype(np.float32))
 
 
+def attributes(name):
+    """The HDF5 attributes of one of the files."""
+    test = int(name[4])
+    noise = float(name[:-3].split("noise")[1]) if test == 1 else 0.0
+    f_sky = float(name[:-3].split("fsky")[1]) if test == 2 else 1.0
+    out = dict(test=test, nside=NSIDE, lmax=LMAX, ordering="RING", n_maps=N_MAPS, seed=SEED, noise_std=noise, f_sky=f_sky)
+    if test < 3:
+        out["sigma_p"] = 5.0  # width of the peak of the spectra
+    out["description"] = {1: "scalar maps with noise; ell_p: peak of the spectrum",
+                          2: "noiseless Q and U maps, not masked; ell_ep_bp: peaks of the EE and BB spectra",
+                          3: "noiseless Q and U maps; tau_spectrum_index: tau, and row of test3_tau_grid.fits"}[test]
+    return out
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("dir", help="directory of the test sets")
@@ -78,6 +92,7 @@ def main():
                     if not np.allclose(h[k][:len(v)], v, rtol=0, atol=1e-5):
                         raise SystemExit(f"{name}: {k} differs from the archive")
             else:
+                h.attrs.update(attributes(name))
                 for k, v in data.items():
                     h.create_dataset(k, data=np.asarray(v, float) if k == "maps" else v, compression="gzip")
         print(name, "reproduced" if a.check else "written", flush=True)

@@ -466,6 +466,11 @@ def validate(test_sets, results, complete=False, maps=True):
         for k in z.files:
             if c in exact and z[k].shape == exact[c]["truth"].shape and k != "truth":
                 check_bound(rep, f"{os.path.basename(f)[:-4]} {k}", exact[c], z[k])
+    p = os.path.join(results, "input_information.json")
+    if os.path.exists(p):
+        with open(p) as h:
+            for k, v in json.load(h)["pull_std"].items():
+                rep.check("fits", f"input_information {k}: grid too coarse, posteriors too narrow", max(v) < 1.5, str(v))
     p = os.path.join(results, "summary.json")
     if os.path.exists(p):
         with open(p) as h:

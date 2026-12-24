@@ -10,13 +10,14 @@ the noiseless full-sky maps of Test 2 this script computes the error of the post
   alm32  the coefficients up to l = 2 N_side = 32, where the HEALPix transforms are accurate: the
          difference is what a network would lose without the higher multipoles
   cl47   the EE and BB spectra of alm47, with a Gaussian likelihood that has their exact mean and
-         covariance. This is not a limit: the spectra are not Gaussian distributed, and the
-         regression, which learns their distribution, does better
+         covariance. This is not a limit, because the spectra are not Gaussian distributed
 
 The leakage couples few modes, which splits the covariance into small independent blocks.
 
 Usage: python paper/input_information.py --test_sets $TS
-Writes RESULTS/input_information.json: {name: mean error in per cent}. About 3 minutes on 11 cores.
+Writes RESULTS/input_information.json: {name: mean error in per cent} and, in "pull_std", the scatter of the
+estimates over the posterior width. The likelihoods are interpolated between K x K nodes. If these are too few
+the interpolation oscillates, the posteriors become far too narrow, and the script stops with an error.
 """
 
 import argparse
@@ -35,7 +36,7 @@ from benchmark.basis import spin2_basis  # noqa: E402
 from benchmark.maps import peak_spectrum  # noqa: E402
 
 NPIX, LMAX, LCUT = 3072, 47, 32
-PEAKS = np.linspace(5, 20, 601)
+PEAKS = np.linspace(5, 20, 301)
 NAMES = ("alm47", "alm32", "cl47")
 P: dict = {}  # problem shared with the worker processes
 
@@ -88,31 +89,34 @@ def log_likelihoods(peaks):
     return out
 
 
-def posterior_means(K, processes):
-    """Posterior means (3, maps, 2), with the likelihoods interpolated from K x K Chebyshev nodes."""
+def posterior(lnl, W):
+    """Mean and standard deviation of the two peaks, (2, 2), from ln L at the nodes and the interpolation matrix W."""
+    g = W @ lnl @ W.T
+    g = np.exp(np.maximum(g - g.max(), -100))
+    out = np.empty((2, 2))
+    for k in (0, 1):
+        p = g.sum(1 - k) / g.sum()
+        out[0, k] = p @ PEAKS
+        out[1, k] = np.sqrt(p @ (PEAKS - out[0, k]) ** 2)
+    return out
+
+
+def posteriors(K, processes):
+    """Means and standard deviations (3, maps, 2, 2), with the likelihoods interpolated from K x K Chebyshev nodes."""
     x = np.cos(np.pi * (np.arange(K) + 0.5) / K)
     nodes = [(12.5 + 7.5 * e, 12.5 + 7.5 * b) for e in x for b in x]
-    if processes > 1:
-        with multiprocessing.get_context("fork").Pool(processes) as pool:
-            lnl = np.array(pool.map(log_likelihoods, nodes, chunksize=2))
-    else:
-        lnl = np.array([log_likelihoods(q) for q in nodes])
     W = chebvander((PEAKS - 12.5) / 7.5, K - 1) @ np.linalg.inv(chebvander(x, K - 1))
-    lnl = lnl.reshape(K, K, 3, -1)
-    out = np.empty((3, lnl.shape[3], 2))
-    for k in range(3):
-        for i in range(lnl.shape[3]):
-            g = W @ lnl[:, :, k, i] @ W.T
-            g = np.exp(g - g.max())
-            out[k, i] = g.sum(1) @ PEAKS / g.sum(), g.sum(0) @ PEAKS / g.sum()
-    return out
+    with multiprocessing.get_context("fork").Pool(processes) as pool:
+        lnl = np.array(pool.map(log_likelihoods, nodes, chunksize=2)).reshape(K, K, 3, -1)
+        jobs = [(lnl[:, :, k, i], W) for k in range(3) for i in range(lnl.shape[3])]
+        return np.array(pool.starmap(posterior, jobs, chunksize=20)).reshape(3, -1, 2, 2)
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--test_sets", required=True)
     p.add_argument("--results", default="paper/results")
-    p.add_argument("--K", type=int, default=22, help="Chebyshev nodes per parameter")
+    p.add_argument("--K", type=int, default=40, help="Chebyshev nodes per parameter")
     p.add_argument("--n_maps", type=int, default=1000)
     p.add_argument("--processes", type=int, default=max(1, (os.cpu_count() or 1) - 1))
     a = p.parse_args()
@@ -120,11 +124,14 @@ def main():
         maps, truth = h["maps"][:a.n_maps].astype(float), h["ell_ep_bp"][:a.n_maps].astype(float)
     ell, YE, YB = spin2_basis(16, LMAX)
     setup(np.hstack([YE, YB]), ell, maps.reshape(len(maps), -1))
-    est = posterior_means(a.K, a.processes)
-    err = {k: float(100 * np.mean(np.abs(e / truth - 1))) for k, e in zip(NAMES, est)}
-    print({k: round(v, 3) for k, v in err.items()})
+    post = posteriors(a.K, a.processes)
+    err = {k: float(100 * np.mean(np.abs(e[:, 0] / truth - 1))) for k, e in zip(NAMES, post)}
+    pull = {k: ((e[:, 0] - truth) / e[:, 1]).std(0).tolist() for k, e in zip(NAMES, post)}
+    print({k: (round(v, 3), np.round(pull[k], 2).tolist()) for k, v in err.items()})
+    if max(map(max, pull.values())) > 1.5:
+        raise SystemExit("The posteriors are too narrow: use more nodes (--K)")
     with open(os.path.join(a.results, "input_information.json"), "w") as h:
-        json.dump(dict(err, K=a.K, n_maps=a.n_maps), h, indent=1)
+        json.dump(dict(err, pull_std=pull, K=a.K, n_maps=a.n_maps), h, indent=1)
 
 
 if __name__ == "__main__":

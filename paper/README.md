@@ -71,7 +71,7 @@ maps, and can check that the code still reproduces them. Figures and tables are 
 | `benchmark/maps.py` | parameters, spectra, masks, and maps of the three tests |
 | `benchmark/basis.py` | harmonics at the pixels as dense matrices, for the exact likelihood |
 | `benchmark/networks.py` | NNhealpix and the spectrum regression |
-| `make_test_sets.py` | the archived test sets |
+| `make_test_sets.py`, [`TEST_SETS.md`](TEST_SETS.md) | the archived test sets, and their description |
 | `train.py`, `run_list.py` | trainings, and the list of them |
 | `exact_posterior.py`, `pseudo_spectrum_fits.py` | estimators without training |
 | `input_information.py` | the best error possible with all the multipoles, with those up to 2 N_side, and with the spectra |
