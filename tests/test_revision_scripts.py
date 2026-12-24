@@ -336,10 +336,11 @@ def test_predictions_come_from_the_best_epoch(controls, test_sets, tmp_path, mon
     assert (100 * np.abs(z["val_pred"] / z["val_true"] - 1)).mean() == pytest.approx(val[0], rel=1e-4)
 
 
-def test_interrupted_run_resumes_and_locked_run_is_skipped(controls, test_sets, tmp_path, monkeypatch, capsys):
-    args = (*SMALL, "--arch", "nnhealpix", "--regime", "fixed", "--max_epochs", 4,
+@pytest.mark.parametrize("arch", ["nnhealpix", "mlpcl"])
+def test_interrupted_run_resumes_and_locked_run_is_skipped(controls, test_sets, tmp_path, monkeypatch, capsys, arch):
+    args = (*SMALL, "--arch", arch, "--regime", "fixed", "--max_epochs", 4,
             "--test_sets", test_sets, "--outdir", tmp_path)
-    tag, replace, n = "t2_nnhealpix_fixed_fsky0.05_noise0_seed42", controls.os.replace, []
+    tag, replace, n = f"t2_{arch}_fixed_fsky0.05_noise0_seed42", controls.os.replace, []
 
     def stop_in_epoch_3(src, dst):
         n.append(1)

@@ -229,9 +229,6 @@ def main():
     except OSError:
         print("running elsewhere:", tag)
         return
-    if a.arch == "mlpcl" and os.path.exists(ckpt) and time.time() - os.path.getmtime(ckpt) < 900:
-        print("active checkpoint from a job without lock:", tag)
-        return
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     sim = Simulator(a.test, a.noise, a.f_sky, os.path.join(a.test_sets, "test3_tau_grid.fits"), dev)
     # targets: raw multipoles as in KT19 and v4b; tau is standardized for every network
