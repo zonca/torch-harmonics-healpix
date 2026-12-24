@@ -114,7 +114,7 @@ def main():
         errs = [x["err"] for x in s]
         key = f"{t}_{cfg}"
         d = dict(err=float(np.mean(errs)), seed=float(np.std(errs, ddof=1)) if len(errs) > 1 else None,
-                 n_seeds=len(errs), per_par=np.mean([x["per_par"] for x in s], 0).tolist(),
+                 n_seeds=len(errs), by_seed={str(q[0]): e for q, e in zip(r, errs)}, per_par=np.mean([x["per_par"] for x in s], 0).tolist(),
                  per_par_seed=np.std([x["per_par"] for x in s], 0, ddof=1).tolist() if len(errs) > 1 else None,
                  median=float(np.mean([x["median"] for x in s])), sem=float(np.mean([x["sem"] for x in s])),
                  bias=float(np.mean([x["bias"] for x in s])), rms=float(np.mean([x["rms"] for x in s])),

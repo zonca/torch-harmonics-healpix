@@ -378,13 +378,15 @@ def check_summary(rep, S, nets, exact):
     groups = {}
     for name, (p, t) in nets.items():
         m = NAME.fullmatch(name)
-        groups.setdefault((f"t{m[1]}_fsky{m[4]}_noise{m[5]}", f"{m[2]}_{m[3]}"), []).append(
+        groups.setdefault((f"t{m[1]}_fsky{m[4]}_noise{m[5]}", f"{m[2]}_{m[3]}"), {})[m[6]] = (
             float(np.mean([100 * abs(q - r) / r for q, r in zip(p.ravel().tolist(), t.ravel().tolist())])))
     have = {(c, a) for c, v in S["net"].items() for a in v}
     rep.check("summary", "same configurations", have == set(groups), str(have ^ set(groups)))
-    for (c, a), e in groups.items():
-        d = S["net"].get(c, {}).get(a)
+    for (c, a), by_seed in groups.items():
+        d, e = S["net"].get(c, {}).get(a), list(by_seed.values())
         if d:
+            rep.check("summary", f"{c} {a} errors by seed", d["by_seed"].keys() == by_seed.keys()
+                      and all(np.isclose(d["by_seed"][s], by_seed[s], rtol=1e-6) for s in by_seed))
             rep.check("summary", f"{c} {a}", np.isclose(d["err"], np.mean(e), rtol=1e-6) and d["n_seeds"] == len(e))
             rep.check("summary", f"{c} {a} seeds", len(e) < 2 or np.isclose(d["seed"], np.std(e, ddof=1), rtol=1e-5))
     for c, z in exact.items():
