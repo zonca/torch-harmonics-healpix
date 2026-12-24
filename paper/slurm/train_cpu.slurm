@@ -13,5 +13,6 @@
 #SBATCH --output=/mnt/sdceph/users/zonca/torch-harmonics-healpix/results/logs/cpu_%A_%a.out
 # The trainings of the regression and of NNhealpix, 8 cores each, on whole nodes. A preempted job starts again by itself.
 source ~/torch-harmonics-healpix-paper-runs/paper/slurm/common.sh
+N=$(($(nproc) / 8))         # before the next line: nproc reads OMP_NUM_THREADS
 export OMP_NUM_THREADS=8
-run_list cpu $(($(nproc) / OMP_NUM_THREADS))
+run_list cpu $N
