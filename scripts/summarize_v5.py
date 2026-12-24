@@ -2,7 +2,7 @@
 """Collect every number of the revised paper into results_v5/summary.json.
 
 Inputs (per-map predictions, so that all statistics are paired):
-  results_v5/pred/t*_pred.npz   networks: scripts/train_controls.py, eval_v4b_weights.py
+  results_v5/pred/t*_pred.npz   networks: scripts/train_controls.py
   results_v5/exact/*.npz        exact posterior: scripts/exact_posterior.py
   results_v5/nmt/nmt_*.json         pseudo-C_l fits: scripts/calibrated_pseudo_cl.py
 

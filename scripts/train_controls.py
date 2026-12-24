@@ -134,38 +134,15 @@ class PseudoClMLP(nn.Module):
         return self.net(self.norm(f))
 
 
-class WithMaskChannel(nn.Module):
-    """The v4b SpectralCNN takes (Q, U, mask); append the constant mask."""
-
-    def __init__(self, net, mask):
-        super().__init__()
-        self.net = net
-        self.register_buffer("mask", mask.clone())
-
-    def forward(self, x):
-        return self.net(torch.cat([x, self.mask.expand(len(x), 1, -1)], 1))
-
-
-def build(arch, sim, f_sky, n_out):
+def build(arch, sim, n_out):
     """Network of the paper for this architecture and test; input is the masked maps."""
     if arch == "nnhealpix":
         from torch_harmonics_healpix.models.nnhealpix import NNhealpixCNN
         return NNhealpixCNN(NSIDE, in_channels=1 if sim.test == 1 else 2, out_channels=n_out)
     if arch == "mlpcl":
         return PseudoClMLP(sim, n_out)
-    if arch == "spin2":
-        from torch_harmonics_healpix.models.spin2_spectral_cnn import Spin2SpectralCNN
-        return Spin2SpectralCNN(sim.mask.cpu().numpy(), NSIDE, n_out)
-    if sim.test == 1:
-        from torch_harmonics_healpix.models.multires_spectral_cnn import MultiResSpectralCNN
-        net = MultiResSpectralCNN(nside=NSIDE, hidden_channels=32, num_blocks=4,
-                                  in_channels=1, out_channels=1)
-        return nn.Sequential(net, nn.Unflatten(0, (-1, 1)))
-    from torch_harmonics_healpix.models.spectral_cnn import SpectralCNN
-    net = SpectralCNN(in_channels=3, out_channels=n_out, nside=NSIDE, hidden_channels=32,
-                      num_blocks=4, inpaint=f_sky < 1.0)
-    net = WithMaskChannel(net, sim.mask)
-    return nn.Sequential(net, nn.Unflatten(0, (-1, 1))) if n_out == 1 else net
+    from torch_harmonics_healpix.models.harmonic_spectral_cnn import HarmonicSpectralCNN
+    return HarmonicSpectralCNN(sim.mask.cpu().numpy(), NSIDE, n_out, spin=0 if sim.test == 1 else 2)
 
 
 def load_test(sim, test, noise, f_sky, root):
@@ -229,6 +206,8 @@ def main():
     p.add_argument("--test_sets", required=True, help="directory of the archived test sets (Zenodo 25252749)")
     p.add_argument("--outdir", required=True, help="results, checkpoints, and lock files")
     a = p.parse_args()
+    if a.arch == ("spin2" if a.test == 1 else "spectral"):
+        p.error("the SpectralCNN is --arch spectral for Test 1 and --arch spin2 for Tests 2 and 3")
     version = code_version()  # of the code in memory: read before a long training, not after
 
     tag = f"t{a.test}_{a.arch}_{a.regime}_fsky{a.f_sky:g}_noise{a.noise:g}_seed{a.seed}"
@@ -276,7 +255,7 @@ def main():
         raise RuntimeError(f"{tag}: simulated maps differ from the archived test maps by {deviation:.0f} sigma")
 
     torch.manual_seed(a.seed)
-    net = build(a.arch, sim, a.f_sky, test_lab.shape[1]).to(dev)
+    net = build(a.arch, sim, test_lab.shape[1]).to(dev)
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, patience=5, factor=0.1)
     gen_t = torch.Generator(dev).manual_seed(a.seed)

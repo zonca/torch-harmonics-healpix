@@ -8,7 +8,7 @@ histories and the bandpower ratios.
 
 | Path | Content | Written by |
 |------|---------|------------|
-| `pred/*_pred.npz` | network estimates on the test maps (`test_pred`, `test_true`) and, for new runs, on the validation maps | `scripts/train_controls.py`; `*_v4b_*`: `scripts/eval_v4b_weights.py` |
+| `pred/*_pred.npz` | network estimates on the test maps (`test_pred`, `test_true`) and on the validation maps | `scripts/train_controls.py` |
 | `runs/*.json` | settings, training history `[epoch, train loss, validation error %]`, test errors | `scripts/train_controls.py` |
 | `exact/exact_*.npz`, `.json` | exact posterior: `truth`, `mean`, `sd`, `med` (minimizes the fractional error), `mode` | `scripts/exact_posterior.py` |
 | `nmt/nmt_*.npz`, `.json` | pseudo-spectrum fits: `v4b` (standard), `lnVar`, `calibrated` | `scripts/calibrated_pseudo_cl.py` |
@@ -21,12 +21,11 @@ histories and the bandpower ratios.
 
 `t{test}_{method}_{regime}_fsky{f}_noise{sigma}_seed{s}`
 
-- **method:** the SpectralCNN is `spin2` in Tests 2 and 3 (polarization maps) and
-  `spectral` in Test 1 (scalar maps); `nnhealpix`
-  (re-implementation of the KT19 network), `mlpcl` (regression on the pseudo-spectra).
-- **regime:** `fixed`, 10^5 maps generated once, as in KT19; `fresh`, the same 10^5
-  labels with a new sky realization every epoch; `v4b`, the released networks,
-  trained on fresh maps.
+- **method:** the SpectralCNN is `spin2` in Tests 2 and 3 and `spectral` in Test 1, after the
+  spin of its input maps; the network is the same. `nnhealpix` is the re-implementation of
+  the KT19 network, `mlpcl` the regression on the pseudo-spectra.
+- **regime:** `fixed`, 10^5 maps generated once, as in KT19 ("stored" in the paper); `fresh`,
+  the same 10^5 labels with a new sky realization every epoch.
 - **noise:** white noise rms per pixel. For Test 2 it is added to the archived
   noiseless maps by `data_generation_test2.add_test_noise`, with a fixed seed.
 - `K{n}` is the number of Chebyshev nodes per parameter and `reg{x}` the
@@ -42,7 +41,7 @@ histories and the bandpower ratios.
   training and refuses to start if they differ. Runs since 23 December 2026 store the
   result (`archive_deviation`), the commit (`code_version`), and the learning rate of
   each epoch (fourth column of `history`).
-- `summary.json` stores, for every new run, the difference between test and validation
+- `summary.json` stores, for every run, the difference between test and validation
   errors in standard errors (`val_test_pull`), and `summarize_v5.py` warns above 4. The
   validation maps are simulated during training and the test maps are archived, so a
   larger value means that the two do not follow the same distribution.

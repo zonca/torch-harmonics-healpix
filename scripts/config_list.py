@@ -3,12 +3,10 @@
 
 Usage: python scripts/config_list.py {gpu,cpu,mlp,names}
 
-  gpu   SpectralCNN: spin-2 front end for polarization (Tests 2 and 3), scalar maps for Test 1
+  gpu   SpectralCNN: "spin2" for polarization maps (Tests 2 and 3), "spectral" for the scalar maps of Test 1
   cpu   NNhealpix re-implementation
   mlp   regression on the pseudo-spectra
   names the names of all the runs, as train_controls.py calls their files
-
-The Test 1 SpectralCNN on fresh maps is the released v4b campaign and is not repeated.
 """
 import sys
 
@@ -27,7 +25,7 @@ def gpu():
     out += [t(3, "spin2", r) for r in R]
     # sigma_n = 1 hides the spectral tail below 4e-3 of the peak (dynamic-range control)
     out += [t(2, "spin2", "fixed", f, n) for n in ("5", "1") for f in ("1.0", "0.1")]
-    out += [t(1, "spectral", "fixed", noise=n) for n in ("0", "5", "10", "15")]
+    out += [t(1, "spectral", r, noise=n) for r in ("fresh", "fixed") for n in ("0", "5", "10", "15")]
     return out
 
 

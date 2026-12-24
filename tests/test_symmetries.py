@@ -19,9 +19,7 @@ from torch_harmonics_healpix.data_generation import generate_map
 from torch_harmonics_healpix.data_generation_test2 import create_sky_mask, generate_polarization_map
 from torch_harmonics_healpix.harmonic_basis import spin2_basis
 from torch_harmonics_healpix.healpix_resample import HealpixToEquiangular
-from torch_harmonics_healpix.models.multires_spectral_cnn import MultiResSpectralCNN
 from torch_harmonics_healpix.models.nnhealpix import NNhealpixCNN
-from torch_harmonics_healpix.models.spectral_cnn import SpectralCNN
 
 from .script_loader import load_script
 
@@ -56,14 +54,14 @@ def swap_eb(x):
 
 @pytest.mark.parametrize("fsky", [1.0, 0.1])
 def test_regression_and_spin2_inputs_exchange_e_and_b(controls, qu, fsky):
-    from torch_harmonics_healpix.models.spin2_spectral_cnn import Spin2SpectralCNN
+    from torch_harmonics_healpix.models.harmonic_spectral_cnn import HarmonicSpectralCNN
     mask = create_sky_mask(fsky, 16, np.random.default_rng(0)).astype(np.float32)
     x, y = (torch.tensor(v * mask, dtype=torch.float32) for v in (qu[0][:4], swap_eb(qu[0][:4])))
     mlp = controls.PseudoClMLP(controls.Simulator(2, 0, fsky, None, CPU), 2)
     a, b = mlp.features(x), mlp.features(y)
     assert torch.allclose(a[:, :46], b[:, 46:92], atol=2e-3) and torch.allclose(a[:, 46:92], b[:, :46], atol=2e-3)
-    front = Spin2SpectralCNN(mask)
-    a, b = front.eb_maps(x), front.eb_maps(y)
+    front = HarmonicSpectralCNN(mask)
+    a, b = front.input_maps(x), front.input_maps(y)
     assert torch.allclose(a[:, 0].abs(), b[:, 1].abs(), atol=1e-4 * float(a.abs().max()))
     assert torch.allclose(a[:, 1].abs(), b[:, 0].abs(), atol=1e-4 * float(a.abs().max()))
 
@@ -101,32 +99,19 @@ def test_quarter_turn_changes_no_spectrum(controls, qu):
 
 
 @pytest.mark.parametrize("test", [1, 2])
-def test_spectral_networks_ignore_a_quarter_turn(qu, monkeypatch, test):
+def test_spectral_networks_ignore_a_quarter_turn(controls, qu, test):
     """The weights depend on m, but a rotation about the pole only changes the phase of a_lm."""
     torch.manual_seed(0)
-    if test == 1:
-        net = MultiResSpectralCNN(nside=16, hidden_channels=32, num_blocks=4, in_channels=1, out_channels=1)
-        x = torch.from_numpy(np.array([generate_map(p, rng=np.random.default_rng(1)) for p in (7, 16)]))[:, None]
-    else:
-        net = SpectralCNN(in_channels=3, out_channels=2, nside=16, hidden_channels=32, num_blocks=4)
-        x = torch.cat([torch.from_numpy(qu[0][:2]), torch.ones(2, 1, 3072)], 1)
+    x = qu[0][:2] if test == 2 else np.array([generate_map(p, rng=np.random.default_rng(1)) for p in (7, 16)])[:, None]
+    x, turn = torch.from_numpy(x), quarter_turn()
+    net = controls.build("spin2" if test == 2 else "spectral", controls.Simulator(test, 0, 1.0, None, CPU), test)
     for m in net.modules():  # sensible normalization, without which an untrained network ignores its input
         if isinstance(m, torch.nn.BatchNorm2d):
             m.momentum = 1.0
-    if test == 1:
-        # start from the grid of the first block: the interpolation to it, unlike the ones
-        # between blocks, moves the grid points and does not wrap around in longitude
-        assert isinstance(net.downsamplers[0], torch.nn.Upsample) and net.to_equi.nlat == 32
-        grid = torch.nn.functional.interpolate(net.to_equi(x), scale_factor=1.5, mode="nearest")[:, 0]
-        assert grid.shape == (2, 48, 96)
-    else:
-        grid = net.to_equi(x)
-    net.to_equi = torch.nn.Identity()
-    monkeypatch.setattr(net.to_equi, "npix", grid.shape[-1], raising=False)
-    net(grid)
+    net(x)
     net.eval()
     with torch.no_grad():
-        a, b = net(grid), net(torch.roll(grid, grid.shape[-1] // 4, -1))
+        a, b = net(x), net(x[..., turn])
     spread = float((a[0] - a[1]).abs().max())
     assert spread > 0 and torch.allclose(a, b, atol=1e-3 * spread)
 
@@ -155,9 +140,10 @@ def test_resampling_follows_a_quarter_turn(nlat):
 def test_networks_memorize_a_few_maps_and_treat_maps_independently(controls, arch):
     """Catches weights without a gradient and predictions that depend on the batch."""
     torch.manual_seed(0)
-    sim = controls.Simulator(2, 0, 1.0, None, CPU)
+    n_out = 1 if arch == "spectral" else 2  # the scalar network of Test 1
+    sim = controls.Simulator(n_out, 0, 1.0, None, CPU)
     lab = torch.from_numpy(sim.labels(4, np.random.default_rng(3))[1].astype(np.float32))
-    net = controls.build(arch, sim, 1.0, 2)
+    net = controls.build(arch, sim, n_out)
     x = sim.maps(lab, None, torch.Generator().manual_seed(3))
     if arch == "mlpcl":
         x = net.features(x)
@@ -182,18 +168,11 @@ def test_networks_memorize_a_few_maps_and_treat_maps_independently(controls, arc
 
 # ---------------------------------------------------------------- facts quoted in the paper
 
-def test_resampling_facts():
-    grid = HealpixToEquiangular(16)
-    assert (grid.nlat, grid.nlon) == (32, 64) and len(torch.unique(grid.pixel_indices)) == 1736
-    used, assumed = np.pi * np.arange(32) / 32, np.pi * np.arange(32) / 31
-    assert np.degrees(np.abs(used - assumed).max()) == pytest.approx(5.6, abs=0.05)
-
-
 def test_number_of_weights(controls):
     count = lambda net: sum(p.numel() for p in net.parameters())
     assert count(NNhealpixCNN(16, 2, 2)) == 46802
-    assert count(SpectralCNN(in_channels=3, out_channels=2, nside=16, hidden_channels=32, num_blocks=4)) == pytest.approx(6.9e6, rel=0.01)
-    assert count(MultiResSpectralCNN(nside=16, hidden_channels=32, num_blocks=4, in_channels=1, out_channels=1)) == pytest.approx(1.5e6, rel=0.04)
+    for test, arch in ((1, "spectral"), (2, "spin2")):
+        assert count(controls.build(arch, controls.Simulator(test, 0, 1.0, None, CPU), test)) == pytest.approx(6.87e6, rel=0.006)
 
 
 def test_sky_and_signal_facts():

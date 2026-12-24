@@ -291,14 +291,12 @@ NAME = re.compile(r"t(\d)_([a-z0-9]+)_([a-z0-9]+)_fsky([\d.]+)_noise([\d.]+)_see
 
 
 def expected_runs():
-    """Names of the runs of scripts/config_list.py, and of the released networks."""
+    """Names of the runs of scripts/config_list.py."""
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config_list.py")
     spec = importlib.util.spec_from_file_location("config_list", path)
     cfg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cfg)
-    out = {name for block in cfg.names() for name in block}
-    out |= {f"t1_spectral_v4b_fsky1_noise{n}_seed{s}" for n in (0, 5, 10, 15) for s in (42, 123, 777)}
-    return out
+    return {name for block in cfg.names() for name in block}
 
 
 def check_run(rep, name, z, run, labels, exact):
@@ -311,8 +309,6 @@ def check_run(rep, name, z, run, labels, exact):
         rep.check("runs", f"{name}: test labels", t.shape == labels[cfg].shape and np.allclose(t, labels[cfg], atol=1e-5))
     if cfg in exact:
         check_bound(rep, name, exact[cfg], p)
-    if m[3] == "v4b":
-        return
     rep.check("runs", f"{name}: has a history", run is not None)
     if run is None:
         return
@@ -412,7 +408,7 @@ def validate(test_sets, results, complete=False, maps=True):
         z = {k: z[k] for k in z.files}
         check_run(rep, name, z, run, labels, exact)
         nets[name] = z["test_pred"].astype(float), z["test_true"].astype(float)
-        groups.setdefault(name.rsplit("_", 1)[0].replace("_fixed", "").replace("_fresh", "").replace("_v4b", ""), {})[name] = nets[name][0]
+        groups.setdefault(name.rsplit("_", 1)[0].replace("_fixed", "").replace("_fresh", ""), {})[name] = nets[name][0]
     for c, p in groups.items():
         check_group(rep, c, p)
     # pseudo-spectrum fits are functions of the map too
@@ -431,7 +427,7 @@ def validate(test_sets, results, complete=False, maps=True):
     rep.check("runs", "unexpected files", not set(nets) - expected_runs(), str(sorted(set(nets) - expected_runs())))
     if complete:
         rep.check("complete", "missing networks", not missing, str(sorted(missing)))
-        want = {re.sub(r"_[a-z0-9]+_(fixed|fresh|v4b)_", "_", n).rsplit("_", 1)[0] for n in expected_runs()}
+        want = {re.sub(r"_[a-z0-9]+_(fixed|fresh)_", "_", n).rsplit("_", 1)[0] for n in expected_runs()}
         rep.check("complete", "missing exact posteriors", want <= set(exact), str(sorted(want - set(exact))))
     return rep
 

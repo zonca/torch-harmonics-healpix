@@ -185,7 +185,7 @@ torch-harmonics-healpix/
 │   └── models/
 │       ├── spectral_cnn.py          # SpectralCNN (fixed ℓ_max)
 │       ├── multires_spectral_cnn.py # MultiResSpectralCNN (Test 1)
-│       ├── spin2_spectral_cnn.py    # SpectralCNN with a spin-2 (E/B) front end
+│       ├── harmonic_spectral_cnn.py # SpectralCNN of the paper: every pixel, spin 0 or 2
 │       └── nnhealpix.py             # re-implementation of the KT19 network
 ├── scripts/
 │   ├── train_test1_v3.py            # Test 1 training (noise sweep, seeds)
@@ -199,7 +199,6 @@ torch-harmonics-healpix/
 │   ├── calibrated_pseudo_cl.py      # v5: pseudo-spectrum fits with exact moments (NaMaster)
 │   ├── train_controls.py            # v5: all architectures, one protocol, two data regimes
 │   ├── config_list.py               # v5: list of the campaign runs
-│   ├── eval_v4b_weights.py          # v5: per-map predictions of the released networks
 │   ├── dynamic_range.py             # v5: role of the faint tail of the spectrum
 │   ├── error_origin.py              # v5: do the networks miss the faint multipoles? map by map
 │   ├── summarize_v5.py              # v5: results_v5/summary.json, read by the paper

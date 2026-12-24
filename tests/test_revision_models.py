@@ -2,11 +2,12 @@
 
 import healpy as hp
 import numpy as np
+import pytest
 import torch
 
 from torch_harmonics_healpix.harmonic_basis import scalar_basis, spin2_basis
 from torch_harmonics_healpix.models.nnhealpix import NNhealpixCNN
-from torch_harmonics_healpix.models.spin2_spectral_cnn import Spin2SpectralCNN
+from torch_harmonics_healpix.models.harmonic_spectral_cnn import HarmonicSpectralCNN
 
 
 def test_scalar_basis_addition_theorem():
@@ -45,10 +46,10 @@ def test_nnhealpix_first_layer_is_a_neighbour_stencil():
 
 
 def test_spin2_front_end_separates_e_and_b():
-    net = Spin2SpectralCNN(np.ones(3072), hidden_channels=2, num_blocks=1)
+    net = HarmonicSpectralCNN(np.ones(3072), hidden_channels=2, num_blocks=1)
     ell, YE, _ = spin2_basis(16, 25)
     d = YE @ np.random.default_rng(1).standard_normal(ell.size)
-    eb = net.eb_maps(torch.tensor(d[None], dtype=torch.float32))[0]
+    eb = net.input_maps(torch.tensor(d[None], dtype=torch.float32))[0]
     assert eb[1].std() < 0.03 * eb[0].std()
 
 
@@ -75,10 +76,37 @@ def test_spin2_front_end_synthesizes_e_and_b_at_the_grid_nodes():
     for a in alm:
         a[:] = (rng.standard_normal(len(ell)) + 1j * rng.standard_normal(len(ell)) * (m > 0)) * ((ell >= 2) & (ell < 20))
     qu = np.array(hp.alm2map_spin(alm, 16, 2, lmax))
-    front = Spin2SpectralCNN(np.ones(3072))
-    maps = front.eb_maps(torch.tensor(qu[None], dtype=torch.float32))[0].numpy()
+    front = HarmonicSpectralCNN(np.ones(3072))
+    maps = front.input_maps(torch.tensor(qu[None], dtype=torch.float32))[0].numpy()
     nlat, nlon = maps.shape[1:]
     for i, j in ((5, 0), (20, 17), (33, 60), (50, 131)):
         y = sph_harm_y(ell, m, np.pi * i / (nlat - 1), 2 * np.pi * j / nlon)
         want = (np.where(m == 0, 1, 2) * (alm * y).real).sum(1)
         assert np.allclose(maps[:, i, j], want, atol=0.03 * np.abs(maps).max())
+
+
+def test_scalar_input_layer_synthesizes_the_map_at_the_grid_nodes():
+    """The spin-0 counterpart: all the multipoles from the monopole up, against scipy."""
+    from scipy.special import sph_harm_y
+    lmax, rng = 32, np.random.default_rng(2)
+    ell, m = hp.Alm.getlm(lmax)
+    alm = (rng.standard_normal(len(ell)) + 1j * rng.standard_normal(len(ell)) * (m > 0)) * (ell < 20)
+    t = hp.alm2map(alm, 16, lmax=lmax, pixwin=False)
+    pseudo = hp.map2alm(t, lmax=lmax, iter=0)  # one pass with equal pixel weights, as in the input layer
+    assert np.abs(pseudo - alm).max() < 0.1 * np.abs(alm).max()
+    net = HarmonicSpectralCNN(np.ones(3072), out_channels=1, spin=0)
+    maps = net.input_maps(torch.tensor(t[None, None], dtype=torch.float32))[0].numpy()
+    assert maps.shape == (1, 66, 132)
+    for i, j in ((0, 0), (5, 0), (20, 17), (33, 60), (50, 131), (65, 3)):
+        y = sph_harm_y(ell, m, np.pi * i / 65, 2 * np.pi * j / 132)
+        assert np.isclose(maps[0, i, j], (np.where(m == 0, 1, 2) * (pseudo * y).real).sum(), atol=1e-4 * np.abs(maps).max())
+    with pytest.raises(ValueError):
+        HarmonicSpectralCNN(np.ones(3072), spin=1)
+
+
+@pytest.mark.parametrize("spin", [0, 2])
+def test_every_observed_pixel_reaches_the_network(spin):
+    """The input layer reads all the pixels, with weights that do not single any of them out."""
+    net = HarmonicSpectralCNN(np.ones(3072), out_channels=1, spin=spin)
+    weight = net.analysis.square().sum((0, 1)).numpy()
+    assert weight.shape == (3072 * (1 if spin == 0 else 2),) and weight.min() > 0.8 * weight.max()

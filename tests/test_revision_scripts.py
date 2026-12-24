@@ -291,10 +291,12 @@ def test_data_regimes(controls, test_sets, tmp_path, monkeypatch, regime, draws)
 
 
 def test_every_architecture_trains_and_stores_consistent_results(controls, test_sets, tmp_path):
+    one = ("--n_train", 64, "--n_val", 32, "--test", 1, "--noise", 5)
     for arch in controls.ARCHS:
-        run_main(controls, *SMALL, "--arch", arch, "--regime", "fixed", "--noise", 1, "--max_epochs", 1,
+        test = one if arch == "spectral" else (*SMALL, "--noise", 1)
+        run_main(controls, *test, "--arch", arch, "--regime", "fixed", "--max_epochs", 1,
                  "--test_sets", test_sets, "--outdir", tmp_path)
-        tag = f"t2_{arch}_fixed_fsky0.05_noise1_seed42"
+        tag = "t1_spectral_fixed_fsky1_noise5_seed42" if arch == "spectral" else f"t2_{arch}_fixed_fsky0.05_noise1_seed42"
         z = np.load(tmp_path / f"{tag}_pred.npz")
         with open(tmp_path / f"{tag}.json") as h:
             r = json.load(h)
@@ -302,6 +304,13 @@ def test_every_architecture_trains_and_stores_consistent_results(controls, test_
         assert r["best_val_pct"] == pytest.approx(
             (100 * np.abs(z["val_pred"] / z["val_true"] - 1)).mean(), rel=1e-4)
         assert not (tmp_path / f"ckpt_{tag}.pt").exists()
+
+
+def test_each_test_has_one_spectral_network(controls, test_sets, tmp_path):
+    for test, arch in ((1, "spin2"), (2, "spectral"), (3, "spectral")):
+        with pytest.raises(SystemExit):
+            run_main(controls, "--test", test, "--arch", arch, "--regime", "fixed", "--test_sets", test_sets, "--outdir", tmp_path)
+    assert not list(tmp_path.glob("*t[123]_*"))
 
 
 def test_predictions_come_from_the_best_epoch(controls, test_sets, tmp_path, monkeypatch):
@@ -390,12 +399,12 @@ def test_runs_that_left_the_campaign_are_skipped(controls, test_sets, tmp_path, 
 def test_campaign_lists(controls):
     cfg = load_script("config_list")
     lines = [" ".join(q) for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for q in part]
-    assert len(lines) == len(set(lines)) == 192 / 3
+    assert len(lines) == len(set(lines)) == 204 / 3
     runs = [q for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for block in part for q in block]
-    assert len(set(runs)) == 192
+    assert len(set(runs)) == 204
     assert {re.search(r"--arch (\w+)", q)[1] for q in runs} == set(controls.ARCHS)
     named = [q for block in cfg.names() for q in block]
-    assert len(set(named)) == 192 and "t2_spin2_fixed_fsky0.1_noise5_seed777" in named
+    assert len(set(named)) == 204 and "t2_spin2_fixed_fsky0.1_noise5_seed777" in named
 
 
 # ---------------------------------------------------------------- summary, dynamic range, released weights
@@ -455,23 +464,3 @@ def test_dynamic_range():
     f = mod.nm / 2 * ((np.log(mod.cl(12.51)) - np.log(mod.cl(12.49)))[:, 0] / 0.02) ** 2
     low = mod.cl(12.5)[:, 0] < 1e-2
     assert mod.fisher_share(12.5)["0.01"] == pytest.approx(f[low].sum() / f.sum(), rel=1e-3)
-
-
-def test_reevaluation_of_released_weights(test_sets, tmp_path):
-    import torch
-    from torch_harmonics_healpix.models.spectral_cnn import SpectralCNN
-    mod = load_script("eval_v4b_weights")
-    net = SpectralCNN(in_channels=3, out_channels=2, nside=16, hidden_channels=32, num_blocks=4, inpaint=True).eval()
-    torch.save(net.state_dict(), tmp_path / f"test2_v4b_fsky{FSKY}_seed1.pt")
-    (tmp_path / f"test2_v4b_fsky{FSKY}_seed1.json").write_text('{"ep_pct_error": 1, "bp_pct_error": 1}')
-    run_main(mod, "--weights", tmp_path, "--test_sets", test_sets, "--outdir", tmp_path / "out")
-    z = np.load(tmp_path / "out" / f"t2_spectral_v4b_fsky{FSKY}_noise0_seed1_pred.npz")
-    with h5py.File(test_sets / f"test2_cnn_fsky{FSKY}.h5") as h:
-        m, x = h["mask"][:], h["maps"][:3]
-    x = torch.tensor(np.concatenate([x * m, np.tile(m, (3, 1, 1))], 1), dtype=torch.float32)
-    with torch.no_grad():
-        assert np.allclose(net(x).numpy(), z["test_pred"][:3], atol=1e-4)
-
-
-if __name__ == "__main__":
-    sys.exit(pytest.main([__file__]))
