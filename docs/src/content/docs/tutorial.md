@@ -24,7 +24,8 @@ you can compute it, use it: on average, no network can do better.
 ## Install
 
 ```bash
-pip install git+https://github.com/zonca/torch-harmonics-healpix --extra-index-url https://download.pytorch.org/whl/cpu
+pip install git+https://github.com/zonca/torch-harmonics-healpix \
+    --extra-index-url https://download.pytorch.org/whl/cpu
 pip install healpy matplotlib
 ```
 
@@ -72,7 +73,8 @@ These are the maps with the lowest and the highest peak. A peak at a low multipo
 plt.figure(figsize=(9, 3))
 for panel, i in enumerate([peaks.argmin(), peaks.argmax()]):
     shown = np.where(mask, maps[i], hp.UNSEEN)
-    hp.mollview(shown, title=f"peak at multipole {peaks[i]:.1f}", sub=(1, 2, panel + 1), min=-3, max=3, cmap="RdBu_r")
+    hp.mollview(shown, sub=(1, 2, panel + 1), min=-3, max=3, cmap="RdBu_r",
+                title=f"peak at multipole {peaks[i]:.1f}")
 plt.show()
 ```
 
@@ -131,7 +133,8 @@ def predict(x):
 epochs = 6
 batches = 63                  # 4000 maps, 64 at a time
 optimizer = torch.optim.Adam(net.parameters())
-schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, max_lr=3e-3, total_steps=epochs * batches)
+schedule = torch.optim.lr_scheduler.OneCycleLR(
+    optimizer, max_lr=3e-3, total_steps=epochs * batches)
 
 for epoch in range(epochs):
     net.train()               # the network is being trained
@@ -143,7 +146,8 @@ for epoch in range(epochs):
         schedule.step()
     error_train = np.abs(predict(x[:1000]) - peaks[:1000]).mean()
     error_test = np.abs(predict(x[test]) - peaks[test]).mean()
-    print(f"epoch {epoch + 1}: error {error_train:.2f} on training maps, {error_test:.2f} on new maps")
+    print(f"epoch {epoch + 1}: error {error_train:.2f} on training maps, "
+          f"{error_test:.2f} on new maps")
 ```
 
 ```text
