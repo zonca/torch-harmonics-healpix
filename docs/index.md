@@ -5,7 +5,8 @@
 - **Spherical harmonic transforms** of HEALPix maps in PyTorch, for scalar fields and for Stokes Q and U.
   They run in batches on CPU or GPU, are differentiable, and give the same numbers as healpy.
 - **`SpectralCNN`**, a convolutional network for the sphere with its convolutions in harmonic space. It
-  estimates parameters from HEALPix maps, with any mask, and does not depend on the orientation of the sky.
+  estimates parameters from HEALPix maps, with or without a mask. On the full sky the estimates do not depend on
+  the orientation of the sky.
 
 The coefficients have the layout and the conventions of torch-harmonics, so all of its layers can be applied
 to HEALPix maps.

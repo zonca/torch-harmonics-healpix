@@ -11,3 +11,5 @@
 ::: torch_harmonics_healpix.SpectralConv
     options:
       members: []
+
+::: torch_harmonics_healpix.grid_shape

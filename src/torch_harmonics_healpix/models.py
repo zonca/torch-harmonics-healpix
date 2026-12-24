@@ -26,7 +26,7 @@ class SpectralConv(nn.Module):
     a weight. An isotropic filter has one real weight for each degree l, like a beam, and commutes
     with all the rotations of the sphere. (The weights of ``torch_harmonics.SpectralConvS2`` are complex, which
     breaks this symmetry.) Otherwise there is one complex weight for each (l, m), and the layer
-    commutes only with rotations about the poles.
+    commutes only with rotations about the poles; the weights with m > l are stored but have no effect.
 
     Shape:
         ``(batch, in_channels, nlat, nlon)`` to ``(batch, out_channels, nlat, nlon)``, with

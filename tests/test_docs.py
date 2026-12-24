@@ -32,10 +32,17 @@ def test_first_example(page):
 
 
 def test_network_example():
-    (code,) = blocks("docs/network.md")
+    estimate, own_network = blocks("docs/network.md")
     names = {"mask": torch.ones(3072), "maps": torch.randn(5, 3, 3072)}
-    exec(code, names)
+    exec(estimate, names)
     assert names["estimates"].shape == (5, 2)
+
+    names = {}
+    exec(own_network, names)
+    assert names["x"].shape == (5, 1, 64, 128) and names["y"].shape == (5, 1, 3072)
+    m = torch.from_numpy(hp.synfast(np.ones(48), 16, lmax=47)).float()[None, None]
+    want = thh.InverseHealpixSHT(16, 48)(thh.HealpixSHT(16, 48)(m))
+    assert torch.allclose(names["to_healpix"](names["to_grid"](m)), want, atol=1e-4)  # the grid loses nothing
 
 
 def test_transform_examples_against_healpy():

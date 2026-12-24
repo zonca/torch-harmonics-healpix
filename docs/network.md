@@ -66,6 +66,28 @@ These settings work well for the problems of the paper. [The example](example.md
 With the mean squared error as the loss, the output is an estimate of the *posterior mean* of the parameters, with the
 distribution of the training parameters as the prior.
 
+## Your own network
+
+[`SpectralConv`](api.md) is a layer like any other in PyTorch. It works on a latitude-longitude grid, whose size
+depends only on `lmax`. This network returns a HEALPix map:
+
+```python
+import torch
+from torch_harmonics import InverseRealSHT, RealSHT
+from torch_harmonics_healpix import HealpixSHT, InverseHealpixSHT, SpectralConv, grid_shape
+
+nside, lmax = 16, 48
+grid = dict(lmax=lmax, mmax=lmax, grid="legendre-gauss")
+to_grid = torch.nn.Sequential(HealpixSHT(nside, lmax), InverseRealSHT(*grid_shape(lmax), **grid))
+to_healpix = torch.nn.Sequential(RealSHT(*grid_shape(lmax), **grid), InverseHealpixSHT(nside, lmax))
+layers = torch.nn.Sequential(
+    SpectralConv(1, 8, lmax), torch.nn.BatchNorm2d(8), torch.nn.ReLU(),
+    SpectralConv(8, 1, lmax))
+
+x = to_grid(torch.randn(5, 1, 12 * nside**2))  # (5, 1, 64, 128)
+y = to_healpix(layers(x))                      # (5, 1, 3072)
+```
+
 ## Limits
 
 - The network sees degrees up to `lmax - 1`. Lower `lmax` if your maps have no information at small scales: the
