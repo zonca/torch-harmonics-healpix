@@ -60,4 +60,4 @@ GitHub Actions runs these, builds the documentation, and runs the tests of the p
 
 ## License
 
-MIT
+[MIT](LICENSE)

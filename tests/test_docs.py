@@ -31,11 +31,17 @@ def test_first_example(page):
         assert names["alm"].shape == (8, 48, 48) and names["back"].shape == (8, 3072)
 
 
-def test_network_example():
-    estimate, own_network = blocks("docs/network.md")
-    names = {"mask": torch.ones(3072), "maps": torch.randn(5, 3, 3072)}
+def test_network_example(tmp_path, monkeypatch):
+    estimate, save_and_load, own_network = blocks("docs/network.md")
+    names = {"torch": torch, "mask": torch.arange(3072) < 1000, "maps": torch.randn(5, 3, 3072)}
     exec(estimate, names)
     assert names["estimates"].shape == (5, 2)
+
+    monkeypatch.chdir(tmp_path)
+    first = names["net"]
+    exec(save_and_load, names)
+    assert names["net"] is not first
+    assert torch.equal(names["net"](names["maps"]), first.eval()(names["maps"]))
 
     names = {}
     exec(own_network, names)

@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,19 +8,20 @@ dynamic = ["version"]
 description = "HEALPix maps in torch-harmonics: differentiable spherical harmonic transforms and a spectral CNN"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     {name = "Andrea Zonca", email = "zonca@sdsc.edu"},
 ]
 keywords = ["HEALPix", "spherical harmonics", "spherical CNN", "PyTorch", "cosmic microwave background"]
 classifiers = [
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
     "Topic :: Scientific/Engineering :: Astronomy",
 ]
 dependencies = ["numpy", "torch>=2.4", "torch-harmonics>=0.9.4"]
 
 [project.urls]
+Documentation = "https://github.com/zonca/torch-harmonics-healpix/tree/main/docs"
 Source = "https://github.com/zonca/torch-harmonics-healpix"
 
 [project.optional-dependencies]

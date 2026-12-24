@@ -68,6 +68,21 @@ These settings work well for the problems of the paper. [The example](example.md
 With the mean squared error as the loss, the output is an estimate of the *posterior mean* of the parameters, with the
 distribution of the training parameters as the prior.
 
+## Saving and loading
+
+The mask and the tables of the transforms are not saved with the weights. Create the network with the same arguments,
+then load the weights:
+
+```python
+torch.save(net.state_dict(), "network.pt")
+
+net = SpectralCNN(nside=16, n_out=2, spins=(0, 2), mask=mask)
+net.load_state_dict(torch.load("network.pt", weights_only=True))
+net.eval()  # use the averages of the batch normalization
+```
+
+Save also the mean and the standard deviation used to standardize the targets.
+
 ## Your own network
 
 [`SpectralConv`](api.md) is a layer like any other in PyTorch. It works on a latitude-longitude grid, whose size
