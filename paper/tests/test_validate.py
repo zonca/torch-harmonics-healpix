@@ -169,6 +169,15 @@ def test_correct_campaign_passes(results, monkeypatch, tmp_path):
     assert check(results, monkeypatch, tmp_path) == []
 
 
+def test_results_without_validation_predictions_pass(results, monkeypatch, tmp_path):
+    """The files of the repository contain the test predictions only."""
+    for f in (results / "networks").glob("*_pred.npz"):
+        z = np.load(f)
+        np.savez(f, test_pred=z["test_pred"], test_true=z["test_true"])
+    summarize.main()
+    assert check(results, monkeypatch, tmp_path) == []
+
+
 def edit_pred(root, seed=42, **change):
     f = root / "networks" / f"{RUN}{seed}_pred.npz"
     z = dict(np.load(f))

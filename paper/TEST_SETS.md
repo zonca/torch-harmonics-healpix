@@ -11,6 +11,11 @@ with multipoles up to 47 and without a pixel window.
 | `test3_cnn.h5` | Q and U, full sky, noiseless | `tau_spectrum_index`, the optical depth and the row of its spectra in the grid |
 | `test3_tau_grid.fits` | | the 5000 pairs of spectra of Test 3: `TAU_VALUES`, `CL_EE`, `CL_BB` |
 
+`network_predictions.zip` contains the results of the 231 trained networks of the paper, two files for each: `*_pred.npz` with its
+estimates for the test maps (`test_pred`) and for the 10,000 validation maps (`val_pred`) and the true values (`test_true`,
+`val_true`), and `*.json` with its settings and the history of its training. The names are explained in `paper/results/README.md`
+of the code, and the networks are at <https://huggingface.co/zonca/torch-harmonics-healpix>.
+
 ## Layout of the HDF5 files
 
 - `maps`: `(1000, 3072)` for Test 1 and `(1000, 2, 3072)`, Q and then U, for Tests 2 and 3, in double precision.

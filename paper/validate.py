@@ -350,17 +350,19 @@ def check_run(rep, name, z, run, labels, exact):
     rep.check("runs", f"{name}: simulated maps like the archived ones", run["archive_deviation"] < 6, f"{run['archive_deviation']:.1f} sigma")
     e = lambda k: 100 * np.abs(z[k + "_pred"].astype(float) / z[k + "_true"] - 1)
     rep.check("runs", f"{name}: stored test error", np.allclose(e("test").mean(0), run["test_error"], rtol=1e-4))
-    rep.check("runs", f"{name}: network of the best epoch",
-              np.isclose(e("val").mean(), min(val), rtol=1e-3) and np.isclose(run["val_error"], min(val), rtol=1e-6))
+    rep.check("runs", f"{name}: validation error of the best epoch", np.isclose(run["val_error"], min(val), rtol=1e-6))
+    lab = np.random.default_rng(1234).uniform(5.0, 20.0, size=(N_VAL, int(m[1]) if m[1] != "3" else 1))
     if m[1] != "3":
-        lab = np.random.default_rng(1234).uniform(5.0, 20.0, size=(N_VAL, int(m[1])))
-        rep.check("runs", f"{name}: validation labels", np.allclose(z["val_true"], lab, atol=1e-5))
         train = np.random.default_rng(int(m[6])).uniform(5.0, 20.0, size=(N_TRAIN, int(m[1])))
-        for k, other in (("validation", z["val_true"]), ("test", t)):
+        for k, other in (("validation", lab), ("test", t)):
             both = np.intersect1d(train[:, 0].astype(np.float32), other[:, 0].astype(np.float32))
             rep.check("runs", f"{name}: {k} maps in the training set", len(both) < 0.1 * len(other), f"{len(both)} labels")
-    a, b = e("val").mean(1), e("test").mean(1)
-    rep.sigma("validation against test", name, (b.mean() - a.mean()) / np.hypot(a.std() / len(a) ** 0.5, b.std() / len(b) ** 0.5), 4.5)
+    if "val_pred" in z:  # only in the archive, not in the repository
+        rep.check("runs", f"{name}: network of the best epoch", np.isclose(e("val").mean(), min(val), rtol=1e-3))
+        if m[1] != "3":
+            rep.check("runs", f"{name}: validation labels", np.allclose(z["val_true"], lab, atol=1e-5))
+        a, b = e("val").mean(1), e("test").mean(1)
+        rep.sigma("validation against test", name, (b.mean() - a.mean()) / np.hypot(a.std() / len(a) ** 0.5, b.std() / len(b) ** 0.5), 4.5)
     if m[3] in ("fresh", "long"):  # with fresh maps there is no overfitting: the end is as good as the best epoch
         end = min(val[-3:])  # one epoch alone can fluctuate by a few per cent
         rep.check("converged", name, end < 1.03 * min(val), f"{end:.3f}% at the end, {min(val):.3f}% at best")
