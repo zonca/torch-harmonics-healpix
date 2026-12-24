@@ -5,6 +5,13 @@ on:
     branches: [main, aa-revision]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:  # a new push stops the tests of the previous one, except on main
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   OMP_NUM_THREADS: 2
 
@@ -17,23 +24,24 @@ jobs:
       matrix:
         python-version: ["3.11", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
-      - run: pip install -e ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
+      # the package as users install it, not the source folder
+      - run: pip install ".[test]" --extra-index-url https://download.pytorch.org/whl/cpu
       - run: mypy
       - run: python examples/spectrum_peak.py --maps 512 --epochs 2
-      - run: pytest tests --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
+      - run: pytest tests -o pythonpath= --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
 
   documentation:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -50,8 +58,8 @@ jobs:
       matrix:
         tests: [test_train.py, test_validate.py, "test_exact_posterior.py test_error_origin.py", "test_input_information.py test_networks.py test_rotations.py test_summarize.py"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -67,8 +75,8 @@ jobs:
       run:
         shell: bash -el {0}
     steps:
-      - uses: actions/checkout@v4
-      - uses: mamba-org/setup-micromamba@v2
+      - uses: actions/checkout@v7
+      - uses: mamba-org/setup-micromamba@v3
         with:
           environment-name: nmt
           create-args: -c conda-forge python=3.12 namaster healpy h5py astropy scipy pytest
