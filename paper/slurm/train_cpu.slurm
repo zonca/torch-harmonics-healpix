@@ -1,14 +1,17 @@
 #!/bin/bash
 #SBATCH --job-name=thh-cpu
-#SBATCH --partition=gen
+#SBATCH --partition=preempt
+#SBATCH --qos=preempt
 #SBATCH --account=soap
-#SBATCH --constraint=graniterapids
+#SBATCH --constraint=graniterapids|icelake
 #SBATCH --nodes=1
 #SBATCH --exclusive
 #SBATCH --time=1-12:00:00
+#SBATCH --requeue
 #SBATCH --open-mode=append
-#SBATCH --output=/mnt/sdceph/users/zonca/torch-harmonics-healpix/results/logs/cpu_%j.out
-# The trainings of the regression and of NNhealpix, on one node with 256 cores.
+#SBATCH --array=0-2
+#SBATCH --output=/mnt/sdceph/users/zonca/torch-harmonics-healpix/results/logs/cpu_%A_%a.out
+# The trainings of the regression and of NNhealpix, 8 cores each, on whole nodes. A preempted job starts again by itself.
 source ~/torch-harmonics-healpix-paper-runs/paper/slurm/common.sh
-export OMP_NUM_THREADS=16
-run_list cpu 16
+export OMP_NUM_THREADS=8
+run_list cpu $(($(nproc) / OMP_NUM_THREADS))
