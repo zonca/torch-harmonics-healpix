@@ -14,6 +14,8 @@
 pip install git+https://github.com/zonca/torch-harmonics-healpix
 ```
 
+[For a computer without a GPU](docs/index.md#installation) there is a smaller installation.
+
 ```python
 import torch
 from torch_harmonics_healpix import HealpixSHT, InverseHealpixSHT, SpectralCNN

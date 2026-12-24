@@ -17,8 +17,14 @@ to HEALPix maps.
 pip install git+https://github.com/zonca/torch-harmonics-healpix
 ```
 
-It needs Python 3.11 or later, and installs torch and torch-harmonics if they are missing. For a specific CPU or CUDA build of torch, install
-it first, following [pytorch.org](https://pytorch.org/get-started/locally/). healpy is not needed.
+It needs Python 3.11 or later. This also installs torch-harmonics and the version of torch that it requires, on Linux with
+support for NVIDIA GPUs. On a computer without a GPU, a much smaller build is enough:
+
+```bash
+pip install git+https://github.com/zonca/torch-harmonics-healpix --extra-index-url https://download.pytorch.org/whl/cpu
+```
+
+In the same way, `whl/cu126` in place of `whl/cpu` selects the build for CUDA 12.6, which older GPUs need. healpy is not needed.
 
 ## In one minute
 
