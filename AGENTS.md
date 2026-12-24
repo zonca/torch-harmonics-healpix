@@ -24,7 +24,7 @@ zensical build --strict -f mkdocs.yml
 
 - **Popeye** (Flatiron Institute, `ssh popeye`): all the jobs of the paper, from `paper/slurm/`. Get the code there with
   `git pull`, never with `scp` or `rsync`.
-- The A100 GPUs are on one node, and only the partitions `gpu` and `gpupreempt` have them.
+- GPUs (V100 and A100) are in the partitions `gpu` and `gpupreempt`. The V100s need a CUDA 12.6 build of torch.
 - `/mnt/home` is nearly full: data go to `/mnt/sdceph/users`.
 - **Expanse** (SDSC): GPU jobs only. Never submit a CPU job there.
 - In `#SBATCH` lines use absolute paths: `$HOME` and `~` are not expanded.
