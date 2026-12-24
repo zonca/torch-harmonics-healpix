@@ -63,7 +63,7 @@ python scripts/train_controls.py --test 2 --arch spin2 --regime fresh --f_sky 0.
 # the list of all the trainings of the paper
 python scripts/config_list.py names
 # collect everything in results_v5/summary.json, and check it
-python scripts/summarize_v5.py
+python scripts/summarize_v5.py results_v5
 python scripts/validate_campaign.py --test_sets $TS --complete
 ```
 
@@ -84,6 +84,7 @@ scripts/
     train_controls.py               training of all the networks, one protocol
     config_list.py                  list of the trainings
     error_origin.py                 what the networks miss, map by map
+    input_information.py            what the input layer of each network keeps
     dynamic_range.py                role of the faint multipoles
     summarize_v5.py                 results_v5/summary.json
     validate_campaign.py            checks of the maps and of all the results

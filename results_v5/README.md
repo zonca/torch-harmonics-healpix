@@ -1,9 +1,9 @@
-# results_v5: controls for the A&A revision
+# results_v5: results of the paper
 
 Per-map estimates of every method on the same archived test maps
 ([Zenodo 25252749](https://doi.org/10.5281/zenodo.25252749), 1000 maps per
 configuration), so that all comparisons are paired. The paper reads
-`summary.json`, `dynamic_range.json`, `error_origin.json`, and, for two figures, the run
+`summary.json`, `dynamic_range.json`, `error_origin.json`, `input_information.json`, and, for two figures, the run
 histories and the bandpower ratios.
 
 | Path | Content | Written by |
@@ -15,6 +15,7 @@ histories and the bandpower ratios.
 | `nmt/ratios_*.json` | exact over assumed bandpower rms and mean, three peak positions | the same with `--ratios_only` |
 | `dynamic_range.json` | exact error against noise, and Fisher information by spectrum level | `scripts/dynamic_range.py` |
 | `error_origin.json` | correlation of the network errors with those of the optimal estimator on noisy maps | `scripts/error_origin.py` |
+| `input_information.json` | error of the best estimator given only the input of each network | `scripts/input_information.py` |
 | `summary.json` | every statistic quoted in the paper | `scripts/summarize_v5.py` |
 
 ## Names
