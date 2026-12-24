@@ -47,6 +47,10 @@ estimates = net(qu)                           # (8, 3)
 
 Next: [the transforms](transforms.md), [the network](network.md), and [a complete training](example.md).
 
+If you have never trained a neural network, start with [the example](example.md): it goes from the simulations to the
+estimates in one page of code. Then read [what the network does](network.md#what-it-does) and
+[what to check before trusting a result](network.md#checks-before-trusting-a-result).
+
 ## When to use it
 
 | You want to | Use |

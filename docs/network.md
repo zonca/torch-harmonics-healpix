@@ -68,6 +68,19 @@ These settings work well for the problems of the paper. [The example](example.md
 With the mean squared error as the loss, the output is an estimate of the *posterior mean* of the parameters, with the
 distribution of the training parameters as the prior.
 
+## Checks before trusting a result
+
+- **Response.** Simulate maps at several known values of the parameters, and check that the estimates follow them with unit
+  slope. The mean error alone is not enough: a network that always returns the center of the prior can have a moderate one.
+  Near the limits of the prior the estimates move toward the center, as a posterior mean does.
+- **Data.** Compare the training error with the validation error. If they separate, the network is memorizing its maps, and more
+  simulations help more than a larger network.
+- **Convergence.** Train twice as long. If the validation error decreases, the first training was too short.
+- **Reference.** Compare with an estimator whose errors you know. If there is none for your maps, make the problem smaller, with fewer pixels
+  or a simpler mask, until the likelihood can be computed.
+- **Validity.** The network knows only maps like those of its training. If the resolution, the noise, the mask, or the
+  range of the parameters changes, simulate again and train again.
+
 ## Saving and loading
 
 The mask and the tables of the transforms are not saved with the weights. Create the network with the same arguments,
