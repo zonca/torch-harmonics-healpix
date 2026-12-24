@@ -16,12 +16,11 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def blocks(name):
-    """Python blocks of a page, without the ones that include a file."""
-    found = re.findall(r"```python\n(.*?)```", (ROOT / name).read_text(), re.S)
-    return [q for q in found if "--8<--" not in q]
+    """Python blocks of a page."""
+    return re.findall(r"```python\n(.*?)```", (ROOT / name).read_text(), re.S)
 
 
-@pytest.mark.parametrize("page", ["README.md", "docs/index.md"])
+@pytest.mark.parametrize("page", ["README.md", "docs/src/content/docs/index.md"])
 def test_first_example(page):
     (code,) = blocks(page)
     names: dict = {}
@@ -32,7 +31,7 @@ def test_first_example(page):
 
 
 def test_network_example(tmp_path, monkeypatch):
-    estimate, save_and_load, own_network = blocks("docs/network.md")
+    estimate, save_and_load, own_network = blocks("docs/src/content/docs/network.md")
     names = {"torch": torch, "mask": torch.arange(3072) < 1000, "maps": torch.randn(5, 3, 3072)}
     exec(estimate, names)
     assert names["estimates"].shape == (5, 2)
@@ -52,7 +51,7 @@ def test_network_example(tmp_path, monkeypatch):
 
 
 def test_transform_examples_against_healpy():
-    from_healpy, iterations, spectrum, random_fields = blocks("docs/transforms.md")
+    from_healpy, iterations, spectrum, random_fields = blocks("docs/src/content/docs/transforms.md")
     nside, lmax = 16, 33
     m = hp.synfast(np.ones(lmax), nside, lmax=lmax - 1)
     alm = hp.map2alm(m, lmax=lmax - 1, iter=0)

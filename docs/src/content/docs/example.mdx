@@ -1,0 +1,17 @@
+---
+title: A complete training
+description: "From the simulations to the estimates, in one page of code"
+---
+
+import { Code } from '@astrojs/starlight/components';
+import script from '../../../../examples/spectrum_peak.py?raw';
+
+This script learns the position of a peak in the power spectrum of random maps, on half of the sky, in about a minute
+on a laptop. Everything is simulated with the library itself.
+
+```bash
+python examples/spectrum_peak.py                 # one scalar map
+python examples/spectrum_peak.py --polarization  # Q and U
+```
+
+<Code code={script.slice(script.indexOf('import argparse'))} lang="python" title="examples/spectrum_peak.py" />

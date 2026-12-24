@@ -1,0 +1,14 @@
+version: 2
+
+build:
+  os: ubuntu-24.04
+  tools:
+    nodejs: "24"
+    python: "3.12"
+  jobs:
+    install:
+      - npm ci --prefix docs
+    build:
+      html:
+        - npm run build --prefix docs
+        - mkdir -p $READTHEDOCS_OUTPUT && cp -r docs/dist $READTHEDOCS_OUTPUT/html

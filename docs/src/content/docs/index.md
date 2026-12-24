@@ -1,4 +1,7 @@
-# torch-harmonics-healpix
+---
+title: Overview
+description: "HEALPix maps in torch-harmonics: transforms and a convolutional network in PyTorch"
+---
 
 [HEALPix](https://healpix.sourceforge.io) maps in [torch-harmonics](https://github.com/NVIDIA/torch-harmonics):
 
@@ -45,19 +48,19 @@ net = SpectralCNN(nside, n_out=3, spins=(2,)) # three parameters from Q and U
 estimates = net(qu)                           # (8, 3)
 ```
 
-Next: [the transforms](transforms.md), [the network](network.md), and [a complete training](example.md).
+Next: [the transforms](./transforms/), [the network](./network/), and [a complete training](./example/).
 
-If you have never trained a neural network, start with [the example](example.md): it goes from the simulations to the
-estimates in one page of code. Then read [what the network does](network.md#what-it-does) and
-[what to check before trusting a result](network.md#checks-before-trusting-a-result).
+If you have never trained a neural network, start with [the example](./example/): it goes from the simulations to the
+estimates in one page of code. Then read [what the network does](./network/#what-it-does) and
+[what to check before trusting a result](./network/#checks-before-trusting-a-result).
 
 ## When to use it
 
 | You want to | Use |
 |---|---|
 | put a harmonic transform of HEALPix maps in a network or in a loss, on a GPU | this library |
-| estimate parameters from low-resolution maps, N_side up to about 128 | this library |
-| transform single maps at high resolution, N_side of 512 or more | [healpy](https://healpy.readthedocs.io) or [ducc](https://gitlab.mpcdf.mpg.de/mtr/ducc) |
+| estimate parameters from low-resolution maps, N<sub>side</sub> up to about 128 | this library |
+| transform single maps at high resolution, N<sub>side</sub> of 512 or more | [healpy](https://healpy.readthedocs.io) or [ducc](https://gitlab.mpcdf.mpg.de/mtr/ducc) |
 | work on latitude-longitude grids | [torch-harmonics](https://github.com/NVIDIA/torch-harmonics) |
 
 ## Citation

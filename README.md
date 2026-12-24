@@ -14,7 +14,7 @@
 pip install git+https://github.com/zonca/torch-harmonics-healpix
 ```
 
-[For a computer without a GPU](docs/index.md#installation) there is a smaller installation.
+[For a computer without a GPU](https://torch-harmonics-healpix.readthedocs.io/en/latest/#installation) there is a smaller installation.
 
 ```python
 import torch
@@ -34,12 +34,16 @@ estimates = net(qu)                            # (8, 3)
 
 ## Documentation
 
-- [Overview](docs/index.md), with a list of cases where another library is a better choice
-- [Transforms](docs/transforms.md): conventions, masks, power spectra, accuracy, memory
-- [Network](docs/network.md): what it does, input maps, how to train it
-- [Example](docs/example.md)
+<https://torch-harmonics-healpix.readthedocs.io>
 
-To read it as a website: `pip install -e ".[docs]"`, then `zensical serve -f mkdocs.yml`.
+- [Overview](https://torch-harmonics-healpix.readthedocs.io/en/latest/), with a list of cases where another library is a better choice
+- [A complete training](https://torch-harmonics-healpix.readthedocs.io/en/latest/example/): start here if you have never trained a network
+- [The network](https://torch-harmonics-healpix.readthedocs.io/en/latest/network/): what it does, input maps, how to train it, what to check
+- [Transforms](https://torch-harmonics-healpix.readthedocs.io/en/latest/transforms/): conventions, masks, power spectra, accuracy, memory
+- [Reference](https://torch-harmonics-healpix.readthedocs.io/en/latest/api/)
+
+The site is made with [Starlight](https://starlight.astro.build), from the pages in `docs/src/content/docs/` and the docstrings. To see it while you
+edit: `cd docs && npm install && npm run dev`.
 
 ## Content of the repository
 

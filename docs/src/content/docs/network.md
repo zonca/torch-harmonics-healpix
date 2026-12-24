@@ -1,4 +1,7 @@
-# The network
+---
+title: The network
+description: "What SpectralCNN does, how to train it, and what to check before trusting a result"
+---
 
 `SpectralCNN` estimates a few parameters from one or more HEALPix maps.
 
@@ -16,11 +19,11 @@ estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
 
 ## What it does
 
-1. **Input.** The maps are transformed to harmonic coefficients, up to degree \(3 N_{\rm side} - 1\), and evaluated on
+1. **Input.** The maps are transformed to harmonic coefficients, up to degree 3 N<sub>side</sub> − 1, and evaluated on
    a latitude-longitude grid. Q and U become maps of E and B, which are scalars. All the observed pixels
    contribute; nothing is interpolated.
-2. **Convolutions.** Each block is a [`SpectralConv`](api.md), batch normalization, and ReLU. A convolution on the
-   sphere multiplies each harmonic coefficient by a number that depends only on the degree \(\ell\). These numbers
+2. **Convolutions.** Each block is a [`SpectralConv`](../api/), batch normalization, and ReLU. A convolution on the
+   sphere multiplies each harmonic coefficient by a number that depends only on the degree ℓ. These numbers
    are the weights of the network, one for each degree and each pair of input and output channels.
 3. **Output.** The mean of each channel over the sphere, weighted by area, goes into two fully connected layers.
 
@@ -28,14 +31,14 @@ estimates = net(maps)  # (batch, 3, npix) to (batch, 2)
 
 The filters are isotropic, so the network has the symmetry of the problem: if the sky is rotated, the output
 does not change. This holds to a few per cent of the scatter of the output, limited by the pixels and by the ReLU. Because
-of it, the network needs few weights (0.15 million for N_side = 16) and few training maps.
+of it, the network needs few weights (0.15 million for N<sub>side</sub> = 16) and few training maps.
 
 A mask breaks the symmetry, since the mask does not rotate with the sky. The network still uses isotropic filters, and
 receives the mask as one more input channel.
 
-With `isotropic=False` there is one complex weight for each \((\ell, m)\), and the network can treat the poles and
+With `isotropic=False` there is one complex weight for each (ℓ, m), and the network can treat the poles and
 the equator differently. This is useful if the data depend on the coordinates, for example with a scanning pattern.
-For N_side = 16 there are about 50 times more weights.
+For N<sub>side</sub> = 16 there are about 50 times more weights.
 
 ## The input maps
 
@@ -53,13 +56,13 @@ different units, scale them to similar values.
 
 ## Training
 
-These settings work well for the problems of the paper. [The example](example.md) puts them together.
+These settings work well for the problems of the paper. [The example](../example/) puts them together.
 
 - **Standardize the targets** to zero mean and unit variance.
 - **Learning rate:** Adam with `torch.optim.lr_scheduler.OneCycleLR`, maximum 2e-3, batches of 256 maps. Smaller
   batches make the batch normalization noisier, which limits the accuracy.
 - **New maps at each epoch.** If the maps are simulations, draw them again at every epoch with
-  [`InverseHealpixSHT`](transforms.md), instead of storing them: on a GPU it takes a small fraction of the time.
+  [`InverseHealpixSHT`](../transforms/), instead of storing them: on a GPU it takes a small fraction of the time.
 - **No dropout and no weight decay.** With new maps at each epoch there is nothing to overfit.
 - **Keep the weights of the epoch with the smallest validation error.** The error can change by a few per cent from one
   epoch to the next, even at the end of the training, because the averages of the batch normalization fluctuate.
@@ -98,7 +101,7 @@ Save also the mean and the standard deviation used to standardize the targets.
 
 ## Your own network
 
-[`SpectralConv`](api.md) is a layer like any other in PyTorch. It works on a latitude-longitude grid, whose size
+[`SpectralConv`](../api/) is a layer like any other in PyTorch. It works on a latitude-longitude grid, whose size
 depends only on `lmax`. This network returns a HEALPix map:
 
 ```python
@@ -121,7 +124,7 @@ y = to_healpix(layers(x))                      # (5, 1, 3072)
 ## Limits
 
 - The network sees degrees up to `lmax - 1`. Lower `lmax` if your maps have no information at small scales: the
-  training is faster. The transform of the maps is approximate above degree \(2 N_{\rm side}\), but these degrees can
+  training is faster. The transform of the maps is approximate above degree 2 N<sub>side</sub>, but these degrees can
   still help.
-- The memory of a training grows as `lmax`². A batch of 256 maps at the default size, for N_side = 16,
+- The memory of a training grows as `lmax`². A batch of 256 maps at the default size, for N<sub>side</sub> = 16,
   needs 7 GB.

@@ -7,9 +7,11 @@ dist/
 .coverage
 .venv/
 
-# documentation built by zensical
-.cache/
-site/
+# documentation
+node_modules/
+docs/.astro/
+docs/dist/
+docs/src/content/docs/api.md
 
 # data and weights: on Zenodo and Hugging Face
 *.h5

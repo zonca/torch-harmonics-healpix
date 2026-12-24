@@ -1,0 +1,14 @@
+{
+  "name": "torch-harmonics-healpix-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "python3 make_api.py",
+    "dev": "npm run api && astro dev",
+    "build": "npm run api && astro build && python3 check_links.py"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.3"
+  }
+}

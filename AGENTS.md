@@ -13,7 +13,7 @@ Timeportal project **PSM**, with **#thh** in the description (keep the hash).
 mypy
 pytest tests
 pytest paper/tests            # minutes; one file at a time while working on it
-zensical build --strict -f mkdocs.yml
+npm ci --prefix docs && npm run build --prefix docs   # DOCS_SEARCH=off on a processor without AVX
 ```
 
 - After a change to `paper/train.py`, `paper/benchmark/`, or `src/`: `python paper/validate.py --test_sets $TS`.

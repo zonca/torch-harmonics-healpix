@@ -21,12 +21,11 @@ classifiers = [
 dependencies = ["numpy", "torch>=2.4", "torch-harmonics>=0.9.4"]
 
 [project.urls]
-Documentation = "https://github.com/zonca/torch-harmonics-healpix/tree/main/docs"
+Documentation = "https://torch-harmonics-healpix.readthedocs.io"
 Source = "https://github.com/zonca/torch-harmonics-healpix"
 
 [project.optional-dependencies]
 test = ["healpy>=1.18", "mypy", "pytest", "pytest-cov", "pytest-xdist", "scipy>=1.15"]
-docs = ["mkdocstrings[python]", "zensical"]
 paper = ["astropy", "camb", "h5py", "healpy>=1.18", "scipy>=1.15"]
 
 [tool.setuptools.dynamic]
