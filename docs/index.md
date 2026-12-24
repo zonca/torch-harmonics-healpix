@@ -16,7 +16,7 @@ to HEALPix maps.
 pip install git+https://github.com/zonca/torch-harmonics-healpix
 ```
 
-This installs torch and torch-harmonics if they are missing. For a specific CPU or CUDA build of torch, install
+It needs Python 3.11 or later, and installs torch and torch-harmonics if they are missing. For a specific CPU or CUDA build of torch, install
 it first, following [pytorch.org](https://pytorch.org/get-started/locally/). healpy is not needed.
 
 ## In one minute

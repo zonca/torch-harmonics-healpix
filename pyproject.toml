@@ -7,7 +7,7 @@ name = "torch-harmonics-healpix"
 dynamic = ["version"]
 description = "HEALPix maps in torch-harmonics: differentiable spherical harmonic transforms and a spectral CNN"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = {text = "MIT"}
 authors = [
     {name = "Andrea Zonca", email = "zonca@sdsc.edu"},
