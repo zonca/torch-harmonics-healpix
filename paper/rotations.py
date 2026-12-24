@@ -4,9 +4,9 @@
 A rotation of a full-sky map changes neither its spectra nor its likelihood, so the optimal estimate
 is the same for every orientation. If the estimate of a network changes, part of its error comes from the
 orientation. This includes a small effect of the pixels: the harmonic coefficients computed in one pass
-contain some leakage from bright to faint multipoles, which depends on the orientation. This script rotates each full-sky, noiseless test map of Test 2 at random, applies the
-trained networks to all the orientations, and compares the variance of the estimates of one map with their
-mean squared error. It also gives the error of the average over the orientations.
+contain some leakage from bright to faint multipoles, which depends on the orientation. This script rotates
+each full-sky, noiseless test map of Test 2 at random, applies the trained networks to all the
+orientations, and compares the variance of the estimates of one map with their mean squared error. It also gives the error of the average over the orientations.
 
 The maps are band-limited: their harmonic coefficients are recovered by least squares, rotated, and
 turned into maps again, without interpolation.

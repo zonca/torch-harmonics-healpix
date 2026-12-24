@@ -23,6 +23,7 @@ The three tests of Krachmalnicoff & Tomasi (2019, KT19,
 | Standard fit | `standard` | Gaussian fit to purified, deconvolved bandpowers | `pseudo_spectrum_fits.py` |
 | Spectrum regression | `regression` | small network on the pseudo-spectra | `train.py` |
 | SpectralCNN | `spectral` | the network of the library | `train.py` |
+| SpectralCNN, general filters | `general` | the same with `isotropic=False`, as a control | `train.py` |
 | NNhealpix | `nnhealpix` | re-implementation of the pixel-space network of KT19 | `train.py` |
 
 Each network is trained in up to three ways, with three seeds: `fresh` draws new maps at every epoch, `stored` uses the

@@ -44,8 +44,8 @@ from benchmark.maps import add_test_noise
 NSIDE, LMAX, SIGMA_P = 16, 47, 5.0
 # the settings quoted in the paper, written independently of train.py
 N_TRAIN, N_VAL = 100000, 10000
-RECIPE = {"spectral": dict(epochs=60, batch=256, lr=2e-3), "nnhealpix": dict(epochs=200, batch=256, lr=2e-3),
-          "regression": dict(epochs=60, batch=256, lr=2e-3)}
+RECIPE = {"spectral": dict(epochs=60, batch=256, lr=2e-3), "general": dict(epochs=60, batch=256, lr=2e-3),
+          "nnhealpix": dict(epochs=200, batch=256, lr=2e-3), "regression": dict(epochs=60, batch=256, lr=2e-3)}
 KT19 = dict(epochs=150, batch=32, lr=1e-3, patience=5, stop=20)
 LIMIT = 5.0  # standard errors; the script makes about 10^4 comparisons
 

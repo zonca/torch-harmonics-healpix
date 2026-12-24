@@ -39,6 +39,7 @@ from torch_harmonics_healpix import InverseHealpixSHT, SpectralCNN
 N_TRAIN, N_VAL, VAL_SEED = 100_000, 10_000, 1234
 RECIPE = {  # chosen on the validation maps of Test 2
     "spectral": dict(epochs=60, batch=256, lr=2e-3),
+    "general": dict(epochs=60, batch=256, lr=2e-3),  # SpectralCNN with one complex weight for each (l, m)
     "nnhealpix": dict(epochs=200, batch=256, lr=2e-3),
     "regression": dict(epochs=60, batch=256, lr=2e-3),
 }
@@ -102,7 +103,7 @@ def build(arch, test, mask, n_out, dropout=0.0):
         return NNhealpixCNN(NSIDE, 2 if spin else 1, n_out, dropout=dropout)
     if arch == "regression":
         return SpectrumRegression(NSIDE, n_out, spin)
-    return SpectralCNN(NSIDE, n_out, spins=(spin,), mask=None if mask.all() else mask)
+    return SpectralCNN(NSIDE, n_out, spins=(spin,), mask=None if mask.all() else mask, isotropic=arch != "general")
 
 
 def load_test(sim, noise, f_sky, root):

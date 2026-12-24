@@ -3,7 +3,7 @@
 
 Usage: python paper/run_list.py {gpu,cpu,names}
 
-  gpu    the SpectralCNN
+  gpu    the SpectralCNN, then the same with filters that are not isotropic
   cpu    the spectrum regression, then NNhealpix
   names  the names of all the runs, as train.py calls their files
 """
@@ -21,6 +21,7 @@ TEST3 = [(3, "1.0", 0)]
 FRESH = TEST2 + TEST2_NOISE + TEST3 + TEST1
 STORED = TEST2 + TEST2_NOISE[:2]
 KT19 = TEST1 + TEST2 + TEST3
+GENERAL = [(2, "1.0", 0), (2, "0.1", 0)]
 
 
 def lines(arch, protocol, configurations):
@@ -29,7 +30,7 @@ def lines(arch, protocol, configurations):
 
 
 def gpu():
-    return lines("spectral", "fresh", FRESH) + lines("spectral", "stored", STORED)
+    return lines("spectral", "fresh", FRESH) + lines("spectral", "stored", STORED) + lines("general", "fresh", GENERAL)
 
 
 def cpu():

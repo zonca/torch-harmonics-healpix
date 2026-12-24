@@ -148,7 +148,7 @@ def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
 @pytest.mark.parametrize("arch", list(train.RECIPE))
 def test_stored_results_are_consistent(test_sets, tmp_path, arch):
     """The errors are those of the stored predictions, and the stored weights reproduce these predictions."""
-    size = (*SMALL, "--noise", 1) if arch != "spectral" else ("--n_train", 64, "--n_val", 32, "--test", 1, "--noise", 5)
+    size = (*SMALL, "--noise", 1) if arch not in ("spectral", "general") else ("--n_train", 64, "--n_val", 32, "--test", 1, "--noise", 5)
     run_main(train, *size, "--arch", arch, "--protocol", "stored", "--epochs", 2, "--test_sets", test_sets, "--outdir", tmp_path)
     out = next(tmp_path.glob("t*.json"))
     z, r = np.load(out.with_name(out.stem + "_pred.npz")), json.loads(out.read_text())
@@ -259,7 +259,7 @@ def test_run_list_matches_the_names_of_the_runs(test_sets, tmp_path, monkeypatch
     lines, names = run_list.gpu() + run_list.cpu(), run_list.names()
     assert len(lines) == len(set(lines)) == len(names) == len(set(names))
     assert {q.split()[3] for q in lines} == set(train.RECIPE)
-    assert all(q.split()[3] == "spectral" for q in run_list.gpu())
+    assert all(q.split()[3] in ("spectral", "general") for q in run_list.gpu())
     made = []
     monkeypatch.setattr(train, "run_name", lambda a, name=train.run_name: made.append(name(a)) or "x")
     (tmp_path / "x.json").touch()  # every run is done already

@@ -24,7 +24,7 @@ same name the settings, the history of the training, and the errors on the test 
 | Part of the name | Values |
 |---|---|
 | test | 1: peak of the spectrum from T; 2: peaks of the E and B spectra from Q and U; 3: τ from Q and U |
-| network | `spectral`: SpectralCNN of the library; `nnhealpix`: pixel-space network; `regression`: small network on the pseudo-spectra |
+| network | `spectral`: SpectralCNN of the library; `general`: the same with `isotropic=False`; `nnhealpix`: pixel-space network; `regression`: small network on the pseudo-spectra |
 | protocol | `fresh`: new training maps at every epoch; `stored`: the same 10^5 maps; `kt19`: protocol of Krachmalnicoff & Tomasi |
 | f_sky | observed fraction of the sky |
 | rms | white noise for each pixel; the rms of the signal in Tests 1 and 2 is between 3 and 6 |

@@ -18,7 +18,7 @@ comparisons are paired.
 | `summary.json` | every statistic quoted in the paper | `summarize.py` |
 
 **Names of the networks:** `t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}`. The networks are `spectral`,
-`nnhealpix`, and `regression`; the protocols `fresh`, `stored`, and `kt19`.
+`general`, `nnhealpix`, and `regression`; the protocols `fresh`, `stored`, and `kt19`.
 
 **Names of the references:** `K{n}` is the number of Chebyshev nodes for each parameter, and `reg{x}` the rms of the
 regularizing noise. The summary uses the largest K; the smaller ones document the convergence. `apo5` is the
