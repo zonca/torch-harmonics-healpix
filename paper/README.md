@@ -26,8 +26,8 @@ The three tests of Krachmalnicoff & Tomasi (2019, KT19,
 | SpectralCNN, general filters | `general` | the same with `isotropic=False`, as a control | `train.py` |
 | NNhealpix | `nnhealpix` | re-implementation of the pixel-space network of KT19 | `train.py` |
 
-Each network is trained in up to three ways, with three seeds: `fresh` draws new maps at every epoch, `stored` uses the
-same 10^5 maps at every epoch, and `kt19` is the protocol of KT19. The docstring of `train.py` has the details.
+Each network is trained in up to four ways: `fresh` draws new maps at every epoch, `long` does the same for twice as many
+epochs, `stored` uses the same 10^5 maps at every epoch, and `kt19` is the protocol of KT19. There are three seeds for each case, and one for `long`. The docstring of `train.py` has the details.
 
 ## Reproducing the results
 

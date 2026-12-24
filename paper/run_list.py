@@ -3,8 +3,8 @@
 
 Usage: python paper/run_list.py {gpu,cpu,names}
 
-  gpu    the SpectralCNN, then the same with filters that are not isotropic
-  cpu    the spectrum regression, then NNhealpix
+  gpu    the SpectralCNN, and the same with filters that are not isotropic
+  cpu    the spectrum regression and NNhealpix
   names  the names of all the runs, as train.py calls their files
 """
 
@@ -21,21 +21,24 @@ TEST3 = [(3, "1.0", 0)]
 FRESH = TEST2 + TEST2_NOISE + TEST3 + TEST1
 STORED = TEST2 + TEST2_NOISE[:2]
 KT19 = TEST1 + TEST2 + TEST3
-GENERAL = [(2, "1.0", 0), (2, "0.1", 0)]
+GENERAL = LONG = [(2, "1.0", 0), (2, "0.1", 0)]
 
 
-def lines(arch, protocol, configurations):
+def lines(arch, protocol, configurations, seeds=SEEDS):
     return [f"--test {test} --arch {arch} --protocol {protocol} --f_sky {f_sky} --noise {noise} --seed {seed}"
-            for test, f_sky, noise in configurations for seed in SEEDS]
+            for test, f_sky, noise in configurations for seed in seeds]
 
 
 def gpu():
-    return lines("spectral", "fresh", FRESH) + lines("spectral", "stored", STORED) + lines("general", "fresh", GENERAL)
+    return (lines("spectral", "fresh", FRESH) + lines("spectral", "stored", STORED) + lines("general", "fresh", GENERAL)
+            + lines("spectral", "long", LONG, SEEDS[:1]))
 
 
 def cpu():
-    return [q for arch in ("regression", "nnhealpix") for q in lines(arch, "fresh", FRESH) + lines(arch, "stored", STORED)
-            ] + lines("nnhealpix", "kt19", KT19)
+    out = lines("nnhealpix", "kt19", KT19)
+    for arch in ("nnhealpix", "regression"):  # xargs starts them in this order: the longest first
+        out = lines(arch, "long", LONG, SEEDS[:1]) + out + lines(arch, "fresh", FRESH) + lines(arch, "stored", STORED)
+    return out
 
 
 def names():

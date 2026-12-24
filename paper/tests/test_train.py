@@ -128,9 +128,9 @@ def test_a_simulator_that_differs_from_the_archive_is_refused(test_sets, tmp_pat
 SMALL = ("--n_train", 96, "--n_val", 32, "--f_sky", 0.05, "--test", 2)
 
 
-@pytest.mark.parametrize("protocol,draws", [("stored", 1), ("kt19", 1), ("fresh", 3)])
+@pytest.mark.parametrize("protocol,draws", [("stored", 1), ("kt19", 1), ("fresh", 3), ("long", 3)])
 def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
-    """'fresh' draws the training maps at every epoch, with the same parameters; the others only once."""
+    """'fresh' and 'long' draw the training maps at every epoch, with the same parameters; the others only once."""
     calls, make = [], train.Simulator.maps
     monkeypatch.setattr(train.Simulator, "maps",
                         lambda self, par, gen: calls.append((par.copy(), make(self, par, gen))) or calls[-1][1])

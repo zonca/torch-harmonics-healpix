@@ -329,7 +329,8 @@ def check_run(rep, name, z, run, labels, exact):
     if run is None:
         return
     kt19 = m[3] == "kt19"
-    settings = KT19 if kt19 else RECIPE[m[2]]
+    settings = dict(KT19 if kt19 else RECIPE[m[2]])
+    settings["epochs"] *= 2 if m[3] == "long" else 1
     want = dict(settings, n_train=N_TRAIN, n_val=N_VAL, test=int(m[1]), arch=m[2], protocol=m[3],
                 f_sky=float(m[4]), noise=float(m[5]), seed=int(m[6]))
     for k, v in want.items():
@@ -345,7 +346,7 @@ def check_run(rep, name, z, run, labels, exact):
         rates = [one_cycle(q, end, settings["lr"], steps) for q in epoch]
     rep.check("runs", f"{name}: last epoch", len(val) == end, f"{len(val)}, not {end}")
     rep.check("runs", f"{name}: learning rates", np.allclose(lr, rates, rtol=1e-6, atol=1e-15))
-    rep.check("runs", f"{name}: number of maps", run["maps_seen"] == N_TRAIN * (len(val) if m[3] == "fresh" else 1))
+    rep.check("runs", f"{name}: number of maps", run["maps_seen"] == N_TRAIN * (len(val) if m[3] in ("fresh", "long") else 1))
     rep.check("runs", f"{name}: simulated maps like the archived ones", run["archive_deviation"] < 6, f"{run['archive_deviation']:.1f} sigma")
     e = lambda k: 100 * np.abs(z[k + "_pred"].astype(float) / z[k + "_true"] - 1)
     rep.check("runs", f"{name}: stored test error", np.allclose(e("test").mean(0), run["test_error"], rtol=1e-4))
@@ -360,7 +361,7 @@ def check_run(rep, name, z, run, labels, exact):
             rep.check("runs", f"{name}: {k} maps in the training set", len(both) < 0.1 * len(other), f"{len(both)} labels")
     a, b = e("val").mean(1), e("test").mean(1)
     rep.sigma("validation against test", name, (b.mean() - a.mean()) / np.hypot(a.std() / len(a) ** 0.5, b.std() / len(b) ** 0.5), 4.5)
-    if m[3] == "fresh":  # with fresh maps there is no overfitting: the last epoch is as good as the best one
+    if m[3] in ("fresh", "long"):  # with fresh maps there is no overfitting: the last epoch is as good as the best one
         rep.check("converged", name, val[-1] < 1.03 * min(val), f"{val[-1]:.3f}% at the end, {min(val):.3f}% at best")
 
 
@@ -452,7 +453,7 @@ def validate(test_sets, results, complete=False, maps=True):
         z = {k: z[k] for k in z.files}
         check_run(rep, name, z, run, labels, exact)
         nets[name] = z["test_pred"].astype(float), z["test_true"].astype(float)
-        groups.setdefault(re.sub("_(fresh|stored|kt19)_", "_", name).rsplit("_", 1)[0], {})[name] = nets[name][0]
+        groups.setdefault(re.sub("_(fresh|long|stored|kt19)_", "_", name).rsplit("_", 1)[0], {})[name] = nets[name][0]
     for c, p in groups.items():
         check_group(rep, c, p)
     # pseudo-spectrum fits are functions of the map too
@@ -472,7 +473,7 @@ def validate(test_sets, results, complete=False, maps=True):
     rep.check("runs", "unexpected files", not set(nets) - expected_runs(), str(sorted(set(nets) - expected_runs())))
     if complete:
         rep.check("complete", "missing networks", not missing, str(sorted(missing)))
-        want = {re.sub(r"_[a-z0-9]+_(fresh|stored|kt19)_", "_", n).rsplit("_", 1)[0] for n in expected_runs()}
+        want = {re.sub(r"_[a-z0-9]+_(fresh|long|stored|kt19)_", "_", n).rsplit("_", 1)[0] for n in expected_runs()}
         rep.check("complete", "missing exact posteriors", want <= set(exact), str(sorted(want - set(exact))))
     return rep
 

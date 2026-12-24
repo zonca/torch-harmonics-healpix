@@ -4,11 +4,12 @@
 --protocol says how the network is trained:
 
   fresh   a new realization of the 10^5 training maps at every epoch, with the same parameters
+  long    as fresh, with twice the epochs, to test whether the training is long enough
   stored  10^5 maps, generated once and used at every epoch
   kt19    the protocol of KT19, for NNhealpix only: stored maps, batches of 32, dropout 0.2, learning
           rate from 1e-3, divided by 10 after 5 epochs without improvement, stop after 20
 
-``fresh`` and ``stored`` share the settings in ``RECIPE``: the Adam optimizer, a learning rate that rises
+The first three share the settings in ``RECIPE``: the Adam optimizer, a learning rate that rises
 to its maximum and then falls to zero (one cycle), and a fixed number of epochs. In all the cases the
 loss is the mean squared error, and the weights of the epoch with the smallest validation error are kept.
 
@@ -160,7 +161,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
     p.add_argument("--arch", required=True, choices=tuple(RECIPE))
-    p.add_argument("--protocol", required=True, choices=("fresh", "stored", "kt19"))
+    p.add_argument("--protocol", required=True, choices=("fresh", "long", "stored", "kt19"))
     p.add_argument("--f_sky", type=float, default=1.0)
     p.add_argument("--noise", type=float, default=0.0, help="rms of the white noise per pixel")
     p.add_argument("--seed", type=int, default=42, help="initial weights, parameters, and training maps")
@@ -174,7 +175,8 @@ def main():
     if kt19 and a.arch != "nnhealpix":
         p.error("the protocol kt19 is for nnhealpix only")
     s = dict(KT19 if kt19 else RECIPE[a.arch])
-    s["epochs"] = a.epochs or s["epochs"]
+    fresh = a.protocol in ("fresh", "long")
+    s["epochs"] = a.epochs or s["epochs"] * (2 if a.protocol == "long" else 1)
     version = code_version()  # now: the code may change during a long run
 
     os.makedirs(a.outdir, exist_ok=True)
@@ -243,7 +245,7 @@ def main():
         if kt19 and bad >= s["stop"]:
             break
         t0, lr = time.time(), optimizer.param_groups[0]["lr"]
-        if a.protocol == "fresh" and epoch > 1:
+        if fresh and epoch > 1:
             del x  # before the next maps need its memory
             x = draw()
         net.train()
@@ -278,7 +280,7 @@ def main():
     result = dict({k: v for k, v in vars(a).items() if k not in ("test_sets", "outdir")}, **s,
                   test_error=percent_error(test_pred, test_par).mean(0).tolist(), val_error=best,
                   weights=sum(q.numel() for q in net.parameters()), history=history,
-                  maps_seen=a.n_train * (len(history) if a.protocol == "fresh" else 1),
+                  maps_seen=a.n_train * (len(history) if fresh else 1),
                   archive_deviation=deviation, code_version=version, torch_version=torch.__version__, device=device.type)
     with open(out + ".json.tmp", "w") as f:
         json.dump(result, f, indent=1)

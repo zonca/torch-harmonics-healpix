@@ -231,7 +231,7 @@ def test_wrong_campaigns_are_rejected(results, monkeypatch, tmp_path, mistake):
     assert check(results, monkeypatch, tmp_path)
 
 
-@pytest.mark.parametrize("arch,protocol", [("regression", "fresh"), ("nnhealpix", "kt19")])
+@pytest.mark.parametrize("arch,protocol", [("regression", "fresh"), ("regression", "long"), ("nnhealpix", "kt19")])
 def test_output_of_the_real_training_script_is_accepted(tmp_path, scalar, test_sets, monkeypatch, arch, protocol):
     """A small training follows the protocol that the validator replays, and any other protocol is refused."""
     settings = "KT19" if protocol == "kt19" else "RECIPE"
@@ -241,7 +241,7 @@ def test_output_of_the_real_training_script_is_accepted(tmp_path, scalar, test_s
              "--n_val", 100, "--test_sets", test_sets, "--outdir", tmp_path)
     name = f"t1_{arch}_{protocol}_fsky1_noise5_seed42"
     run, z = json.loads((tmp_path / f"{name}.json").read_text()), dict(np.load(tmp_path / f"{name}_pred.npz"))
-    assert len(run["history"]) == (7 if protocol == "kt19" else 30)
+    assert len(run["history"]) == {"kt19": 7, "fresh": 30, "long": 60}[protocol]
     monkeypatch.setattr(validate, "N_VAL", 100)
 
     def failed():
