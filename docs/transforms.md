@@ -77,4 +77,16 @@ for the default `lmax`:
 |---|---|---|---|---|
 | tables | 2 MB | 17 MB | 140 MB | 1.1 GB |
 
-They are smaller with a smaller `lmax` or `mmax`. They are not saved in the state of a network.
+They are smaller with a smaller `lmax` or `mmax`. They are not saved in the state of a network. Creating a transform takes
+a second or two at N_side = 64, and about ten seconds at 128.
+
+The transforms are fast on batches of maps. This is the time for 1000 maps on one NVIDIA A100, from maps to coefficients, in single
+precision and with the default `lmax`:
+
+| N_side | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|
+| scalar maps | 1.3 ms | 7 ms | 52 ms | 0.4 s |
+| pairs of Q and U | 3 ms | 13 ms | 170 ms | 0.9 s |
+
+From coefficients to maps it takes 1 to 4 times as long. On a CPU the transforms are as fast as healpy up to N_side of about 32, and
+slower at higher resolution: 3 times at N_side = 64, and 7 times at 128.
