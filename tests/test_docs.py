@@ -1,0 +1,70 @@
+"""The code in the documentation runs, and gives what the text says."""
+
+import re
+import runpy
+import sys
+from pathlib import Path
+
+import healpy as hp
+import numpy as np
+import pytest
+import torch
+
+import torch_harmonics_healpix as thh
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def blocks(name):
+    """Python blocks of a page, without the ones that include a file."""
+    found = re.findall(r"```python\n(.*?)```", (ROOT / name).read_text(), re.S)
+    return [q for q in found if "--8<--" not in q]
+
+
+@pytest.mark.parametrize("page", ["README.md", "docs/index.md"])
+def test_first_example(page):
+    (code,) = blocks(page)
+    names: dict = {}
+    exec(code, names)
+    assert names["eb"].shape == (8, 2, 48, 48) and names["estimates"].shape == (8, 3)
+    if "alm" in names:
+        assert names["alm"].shape == (8, 48, 48) and names["back"].shape == (8, 3072)
+
+
+def test_network_example():
+    (code,) = blocks("docs/network.md")
+    names = {"mask": torch.ones(3072), "maps": torch.randn(5, 3, 3072)}
+    exec(code, names)
+    assert names["estimates"].shape == (5, 2)
+
+
+def test_transform_examples_against_healpy():
+    from_healpy, iterations, spectrum, random_fields = blocks("docs/transforms.md")
+    nside, lmax = 16, 33
+    m = hp.synfast(np.ones(lmax), nside, lmax=lmax - 1)
+    alm = hp.map2alm(m, lmax=lmax - 1, iter=0)
+    names = {"lmax": lmax, "alm": alm}
+    exec(from_healpy, names)
+    assert np.array_equal(names["alm"], alm)
+
+    names = {"HealpixSHT": thh.HealpixSHT, "InverseHealpixSHT": thh.InverseHealpixSHT, "torch": torch,
+             "nside": nside, "lmax": lmax, "maps": torch.from_numpy(m).float()}
+    exec(iterations, names)
+    exec(spectrum, names)
+    assert np.allclose(names["cl"], hp.anafast(m, lmax=lmax - 1, iter=3), rtol=1e-3)
+
+    torch.manual_seed(0)
+    cl = 1 / (1 + torch.arange(lmax))
+    names |= {"n": 4000, "cl": cl}
+    exec(random_fields, names)
+    # the variance of a map is the sum of (2l + 1) C_l / 4 pi
+    expected = float(((2 * torch.arange(lmax) + 1) * cl).sum() / (4 * np.pi))
+    assert float(names["maps"].var()) == pytest.approx(expected, rel=0.02)
+    assert not names["maps"].is_complex()
+
+
+@pytest.mark.parametrize("option", [(), ("--polarization",)])
+def test_example_script(option, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["spectrum_peak.py", "--maps", "128", "--epochs", "1", *option])
+    runpy.run_path(str(ROOT / "examples" / "spectrum_peak.py"), run_name="__main__")
+    assert "epoch 1: mean error on new maps" in capsys.readouterr().out

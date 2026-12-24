@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Learn a parameter of the angular power spectrum from HEALPix maps, in a few minutes on a laptop.
+"""Learn a parameter of the angular power spectrum from HEALPix maps, in about a minute on a laptop.
 
 Each map is a Gaussian random field whose power spectrum has a peak at a random multipole, between 4
 and 12. The network sees the map and estimates the position of the peak. The maps are simulated with
