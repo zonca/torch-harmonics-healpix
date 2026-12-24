@@ -237,6 +237,12 @@ def main():
     if os.path.exists(out):
         print("done already:", tag)
         return
+    plan = os.path.join(a.outdir, "campaign.txt")  # current list of runs, if there is one
+    if os.path.exists(plan):
+        with open(plan) as h:
+            if tag not in h.read().split():
+                print("not in the campaign:", tag)
+                return
     # one process per configuration across all jobs; the lock dies with the process
     lock = open(os.path.join(a.outdir, "lock_" + tag), "w")
     try:

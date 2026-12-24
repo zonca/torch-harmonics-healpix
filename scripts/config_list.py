@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Print the control-campaign configurations, one train_controls.py argument line each.
 
-Usage: python scripts/config_list.py {gpu,cpu,mlp}
+Usage: python scripts/config_list.py {gpu,cpu,mlp,names}
 
   gpu   SpectralCNN: spin-2 front end for polarization (Tests 2 and 3), scalar maps for Test 1
   cpu   NNhealpix re-implementation
   mlp   regression on the pseudo-spectra
+  names the names of all the runs, as train_controls.py calls their files
 
 The Test 1 SpectralCNN on fresh maps is the released v4b campaign and is not repeated.
 """
@@ -42,6 +43,16 @@ def mlp():
     out = [t(2, "mlpcl", r, f) for r in R for f in FSKY] + [t(3, "mlpcl", r) for r in R]
     out += [t(1, "mlpcl", "fixed", noise=n) for n in ("0", "5", "10", "15")]
     out += [t(2, "mlpcl", "fixed", f, n) for n in ("5", "1") for f in ("1.0", "0.1")]
+    return out
+
+
+def names():
+    """Names of the runs of the three lists, one block per list."""
+    out = []
+    for part in (gpu(), cpu(), mlp()):
+        runs = [dict(zip(*[iter(q.replace("--", "").split())] * 2)) for block in part for q in block]
+        out.append([f"t{a['test']}_{a['arch']}_{a['regime']}_fsky{float(a['f_sky']):g}_noise{a['noise']}_seed{a['seed']}"
+                    for a in runs])
     return out
 
 

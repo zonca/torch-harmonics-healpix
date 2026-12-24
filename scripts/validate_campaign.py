@@ -296,11 +296,7 @@ def expected_runs():
     spec = importlib.util.spec_from_file_location("config_list", path)
     cfg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cfg)
-    out = set()
-    for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()):
-        for line in (q for block in part for q in block):
-            a = dict(zip(*[iter(line.replace("--", "").split())] * 2))
-            out.add(f"t{a['test']}_{a['arch']}_{a['regime']}_fsky{float(a['f_sky']):g}_noise{a['noise']}_seed{a['seed']}")
+    out = {name for block in cfg.names() for name in block}
     out |= {f"t1_spectral_v4b_fsky1_noise{n}_seed{s}" for n in (0, 5, 10, 15) for s in (42, 123, 777)}
     return out
 

@@ -375,6 +375,18 @@ def test_tau_is_learned_in_physical_units(controls, test_sets, tmp_path):
         assert np.abs(p / t - 1).mean() < 0.15 and np.corrcoef(p, t)[0, 1] > 0.8  # always answering 0.055 gives 0.25
 
 
+def test_runs_that_left_the_campaign_are_skipped(controls, test_sets, tmp_path, capsys):
+    args = ("--test", 1, "--arch", "mlpcl", "--regime", "fixed", "--noise", 5, "--n_train", 64, "--n_val", 32, "--max_epochs", 1,
+            "--test_sets", test_sets, "--outdir", tmp_path)
+    plan, name = tmp_path / "campaign.txt", "t1_mlpcl_fixed_fsky1_noise5_seed42"
+    plan.write_text(name.replace("42", "123") + "\n")
+    run_main(controls, *args)
+    assert "not in the campaign" in capsys.readouterr().out and [f.name for f in tmp_path.glob("*t1_*")] == []
+    plan.write_text(plan.read_text() + name + "\n")
+    run_main(controls, *args)
+    assert (tmp_path / f"{name}.json").exists()
+
+
 def test_campaign_lists(controls):
     cfg = load_script("config_list")
     lines = [" ".join(q) for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for q in part]
@@ -382,6 +394,8 @@ def test_campaign_lists(controls):
     runs = [q for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for block in part for q in block]
     assert len(set(runs)) == 192
     assert {re.search(r"--arch (\w+)", q)[1] for q in runs} == set(controls.ARCHS)
+    named = [q for block in cfg.names() for q in block]
+    assert len(set(named)) == 192 and "t2_spin2_fixed_fsky0.1_noise5_seed777" in named
 
 
 # ---------------------------------------------------------------- summary, dynamic range, released weights
