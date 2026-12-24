@@ -301,9 +301,7 @@ def expected_runs():
         for line in (q for block in part for q in block):
             a = dict(zip(*[iter(line.replace("--", "").split())] * 2))
             out.add(f"t{a['test']}_{a['arch']}_{a['regime']}_fsky{float(a['f_sky']):g}_noise{a['noise']}_seed{a['seed']}")
-    for c in [f"t1_spectral_v4b_fsky1_noise{n}" for n in (0, 5, 10, 15)] + ["t3_spectral_v4b_fsky1_noise0"] + \
-             [f"t2_spectral_v4b_fsky{f}_noise0" for f in ("1", "0.5", "0.2", "0.1", "0.05")]:
-        out |= {f"{c}_seed{s}" for s in (42, 123, 777)}
+    out |= {f"t1_spectral_v4b_fsky1_noise{n}_seed{s}" for n in (0, 5, 10, 15) for s in (42, 123, 777)}
     return out
 
 

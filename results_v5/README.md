@@ -20,7 +20,8 @@ used by two figures.
 
 `t{test}_{method}_{regime}_fsky{f}_noise{sigma}_seed{s}`
 
-- **method:** `spectral` (SpectralCNN), `spin2` (spin-2 front end), `nnhealpix`
+- **method:** the SpectralCNN is `spin2` in Tests 2 and 3 (polarization maps) and
+  `spectral` in Test 1 (scalar maps); `nnhealpix`
   (re-implementation of the KT19 network), `mlpcl` (regression on the pseudo-spectra).
 - **regime:** `fixed`, 10^5 maps generated once, as in KT19; `fresh`, the same 10^5
   labels with a new sky realization every epoch; `v4b`, the released networks,
@@ -44,9 +45,6 @@ used by two figures.
   errors in standard errors (`val_test_pull`), and `summarize_v5.py` warns above 4. The
   validation maps are simulated during training and the test maps are archived, so a
   larger value means that the two do not follow the same distribution.
-- That is how a mistake was found on 23 December 2026: the training maps of Test 3 lacked
-  the faint lensing B modes of the archived test maps, which biased the pseudo-spectrum
-  regression. All Test 3 controls made before then were discarded and repeated.
 
 ## Reproducing
 

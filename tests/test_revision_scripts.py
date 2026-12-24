@@ -378,9 +378,9 @@ def test_tau_is_learned_in_physical_units(controls, test_sets, tmp_path):
 def test_campaign_lists(controls):
     cfg = load_script("config_list")
     lines = [" ".join(q) for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for q in part]
-    assert len(lines) == len(set(lines)) == 228 / 3
+    assert len(lines) == len(set(lines)) == 192 / 3
     runs = [q for part in (cfg.gpu(), cfg.cpu(), cfg.mlp()) for block in part for q in block]
-    assert len(set(runs)) == 228
+    assert len(set(runs)) == 192
     assert {re.search(r"--arch (\w+)", q)[1] for q in runs} == set(controls.ARCHS)
 
 

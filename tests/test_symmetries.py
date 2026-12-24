@@ -226,4 +226,4 @@ def test_scalar_transform_of_q_and_u_mixes_multipoles():
 def test_test_names_of_the_archive_are_parsed():
     mod = load_script("validate_campaign")
     runs = mod.expected_runs()
-    assert len(runs) == 258 and all(re.fullmatch(mod.NAME, r) for r in runs)
+    assert len(runs) == 204 and all(re.fullmatch(mod.NAME, r) for r in runs)

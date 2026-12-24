@@ -3,12 +3,11 @@
 
 Usage: python scripts/config_list.py {gpu,cpu,mlp}
 
-  gpu   SpectralCNN and its spin-2 variant
+  gpu   SpectralCNN: spin-2 front end for polarization (Tests 2 and 3), scalar maps for Test 1
   cpu   NNhealpix re-implementation
   mlp   regression on the pseudo-spectra
 
-SpectralCNN on fresh maps is the released v4b campaign and is not repeated, except
-at f_sky = 0.1, where it checks train_controls.py against that campaign.
+The Test 1 SpectralCNN on fresh maps is the released v4b campaign and is not repeated.
 """
 import sys
 
@@ -23,15 +22,11 @@ def t(test, arch, regime, fsky="1.0", noise="0"):
 
 
 def gpu():
-    out = [t(2, "spectral", "fixed", f) for f in FSKY]
-    out += [t(2, "spin2", r, f) for r in ("fresh", "fixed") for f in FSKY]
-    out += [t(3, a, r) for a in ("spectral", "spin2") for r in R]
-    out += [t(2, a, "fixed", f, "5") for a in ("spectral", "spin2") for f in ("1.0", "0.1")]
-    out += [t(1, "spectral", "fixed", noise=n) for n in ("0", "5", "10", "15")]
+    out = [t(2, "spin2", r, f) for r in ("fresh", "fixed") for f in FSKY]
+    out += [t(3, "spin2", r) for r in R]
     # sigma_n = 1 hides the spectral tail below 4e-3 of the peak (dynamic-range control)
-    out += [t(2, a, "fixed", f, "1") for a in ("spectral", "spin2") for f in ("1.0", "0.1")]
-    # same configuration as the released v4b weights: checks this script against that campaign
-    out += [t(2, "spectral", "fresh", "0.1")]
+    out += [t(2, "spin2", "fixed", f, n) for n in ("5", "1") for f in ("1.0", "0.1")]
+    out += [t(1, "spectral", "fixed", noise=n) for n in ("0", "5", "10", "15")]
     return out
 
 

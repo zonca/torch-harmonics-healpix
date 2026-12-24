@@ -27,7 +27,7 @@ estimation relevant to the Simons Observatory, benchmarked against Fisher
 
 The paper is being revised with controls that the v4 and v4b campaigns lacked:
 the exact pixel-space posterior, pseudo-spectrum fits with exact moments, a
-regression on the pseudo-spectra, a spin-2 front end, and an NNhealpix
+regression on the pseudo-spectra, a spin-2 input for polarization, and an NNhealpix
 re-implementation, all on the same test maps. See
 [results_v5/README.md](results_v5/README.md) for the files and how to reproduce them.
 Some conclusions in "Key Results" below do not survive and must not be quoted:
