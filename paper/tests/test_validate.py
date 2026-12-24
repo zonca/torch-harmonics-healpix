@@ -277,3 +277,34 @@ def test_mistakes_are_found_by_the_intended_check(results, monkeypatch, tmp_path
 def test_complete_campaign_is_required_on_request(results, monkeypatch, tmp_path):
     monkeypatch.setattr(validate, "archive", lambda _: iter(()))
     assert any(f.startswith("complete: missing networks") for f in validate.validate(tmp_path, results, complete=True, maps=False).failed)
+
+
+def origin(tmp_path, complete=False, **change):
+    """Report on small analyses of the errors, with changes to one file."""
+    rng = np.random.default_rng(3)
+    truth = rng.uniform(5, 20, (1000, 2))
+    nets = {f"t2_{a}_fresh_fsky1_noise0_seed{s}": (truth * (1 + 0.02 * rng.standard_normal(truth.shape)), truth)
+            for a in ("spectral", "nnhealpix") for s in (42, 123)}
+    exact = {"t2_fsky1_noise0": {"mean": truth * 1.01, "truth": truth}}
+    files = {"error_origin.json": {"exact_error": 1.0, "network": {a: {"n_seeds": 2} for a in ("spectral_fresh", "nnhealpix_fresh")}},
+             "rotations.json": {a: dict(error=1.6, averaged=1.5, share=0.3, n_seeds=2) for a in ("spectral_fresh", "nnhealpix_fresh")}}
+    files |= {k.replace("_json", ".json"): v(files[k.replace("_json", ".json")]) for k, v in change.items()}
+    for k, v in files.items():
+        if v is not None:
+            (tmp_path / k).write_text(json.dumps(v))
+    rep = validate.Report()
+    validate.check_origin(rep, str(tmp_path), nets, exact, complete)
+    return rep.failed
+
+
+@pytest.mark.parametrize("change", [
+    dict(error_origin_json=lambda d: dict(d, exact_error=1.1)),
+    dict(error_origin_json=lambda d: dict(d, network=dict(d["network"], spectral_fresh={"n_seeds": 1}))),
+    dict(rotations_json=lambda d: {"spectral_fresh": d["spectral_fresh"]}),
+    dict(rotations_json=lambda d: dict(d, nnhealpix_fresh=dict(d["nnhealpix_fresh"], error=2.5))),
+    dict(rotations_json=lambda d: None, complete=True),
+], ids=["other reference", "missing seed", "missing network", "other networks", "missing file"])
+def test_analyses_of_the_errors_belong_to_the_networks(tmp_path, change):
+    (tmp_path / "good").mkdir()
+    assert origin(tmp_path / "good", complete=True) == []
+    assert origin(tmp_path, **change)

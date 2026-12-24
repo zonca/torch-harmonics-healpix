@@ -19,6 +19,8 @@ bound    The error of the exact posterior mean is uncorrelated with every functi
          of the map: E[(theta - m)(f - m)] = 0.  A network that violates this has seen
          something that it should not have, or the reference is wrong.
 summary  Errors recomputed here from the predictions equal summary.json.
+origin   error_origin.json and rotations.json were made from these networks, all of their seeds,
+         and from this exact posterior.
 
 Prints one line per group and every failure; exits with 1 if anything fails.
 With --complete a missing configuration is a failure too.
@@ -389,6 +391,36 @@ def check_summary(rep, S, nets, exact):
         rep.check("summary", f"{c} exact", c in S["exact"] and np.isclose(S["exact"][c]["err"], err, rtol=1e-6))
 
 
+def check_origin(rep, results, nets, exact, complete=False):
+    """The analyses of the errors on the noiseless full-sky maps of Test 2."""
+    cfg, errors = "t2_fsky1_noise0", {}
+    for name, (p, t) in nets.items():
+        m = NAME.fullmatch(name)
+        if name.startswith("t2_") and name.endswith(f"_fsky1_noise0_seed{m[6]}"):
+            errors.setdefault(f"{m[2]}_{m[3]}", []).append(float(np.mean(100 * np.abs(p / t - 1))))
+    found = {}
+    for file in ("error_origin.json", "rotations.json"):
+        path = os.path.join(results, file)
+        if os.path.exists(path):
+            with open(path) as h:
+                found[file] = json.load(h)
+        elif complete:
+            rep.check("complete", f"missing {file}", False)
+    if "error_origin.json" in found:
+        d = found["error_origin.json"]
+        if cfg in exact:
+            e = float((100 * np.abs(exact[cfg]["mean"] / exact[cfg]["truth"] - 1)).mean())
+            rep.check("origin", "error_origin.json exact error", abs(d["exact_error"] / e - 1) < 0.02, d["exact_error"])
+        rep.check("origin", "error_origin.json seeds", {a: q["n_seeds"] for a, q in d["network"].items()} == {a: len(e) for a, e in errors.items()})
+    if "rotations.json" in found:
+        d = found["rotations.json"]
+        rep.check("origin", "rotations.json seeds", {a: q["n_seeds"] for a, q in d.items()} == {a: len(e) for a, e in errors.items()})
+        for a, q in d.items():
+            # the statistical error of the mean over 1000 maps is 3%, and rotated maps share their skies
+            rep.check("origin", f"rotations.json {a}", a in errors and abs(q["error"] / np.mean(errors[a]) - 1) < 0.1, q["error"])
+            rep.check("origin", f"rotations.json {a} share", 0 <= q["share"] <= 1 and q["averaged"] <= 1.01 * q["error"])
+
+
 def load_exact(root):
     """Finest exact posterior of each configuration."""
     out = {}
@@ -434,6 +466,7 @@ def validate(test_sets, results, complete=False, maps=True):
     if os.path.exists(p):
         with open(p) as h:
             check_summary(rep, json.load(h), nets, exact)
+    check_origin(rep, results, nets, exact, complete)
     missing = expected_runs() - set(nets)
     print(f"{len(nets)} networks, {len(missing)} still missing; {len(exact)} exact posteriors")
     rep.check("runs", "unexpected files", not set(nets) - expected_runs(), str(sorted(set(nets) - expected_runs())))
