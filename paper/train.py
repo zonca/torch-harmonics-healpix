@@ -35,7 +35,7 @@ import torch
 import torch.nn as nn
 from astropy.io import fits
 
-from benchmark.maps import LMAX, NSIDE, PEAK_RANGE, add_test_noise, sky_mask
+from benchmark.maps import NSIDE, add_test_noise, peak_range, sky_mask, test2_file
 from benchmark.networks import NNhealpixCNN, SpectrumRegression
 from torch_harmonics_healpix import InverseHealpixSHT, SpectralCNN
 
@@ -52,13 +52,14 @@ KT19 = dict(epochs=150, batch=32, lr=1e-3, patience=5, stop=20)
 class Simulator:
     """Training maps and parameters of one test, on a torch device."""
 
-    def __init__(self, test, noise, f_sky, test_sets, device):
-        self.test, self.noise, self.device = test, noise, device
+    def __init__(self, test, noise, f_sky, test_sets, device, nside=NSIDE):
+        self.test, self.noise, self.device, self.nside = test, noise, device, nside
+        lmax = 3 * nside - 1
         self.spin = 0 if test == 1 else 2
-        self.mask = torch.from_numpy(sky_mask(f_sky)).float().to(device)
-        self.synthesis = InverseHealpixSHT(NSIDE, LMAX + 1, spin=self.spin).to(device)
+        self.mask = torch.from_numpy(sky_mask(f_sky, nside)).float().to(device)
+        self.synthesis = InverseHealpixSHT(nside, lmax + 1, spin=self.spin).to(device)
         # independent real numbers in the coefficients: real parts for m >= 0, imaginary parts for m > 0
-        l, m, part = np.meshgrid(np.arange(LMAX + 1), np.arange(LMAX + 1), (0, 1), indexing="ij")
+        l, m, part = np.meshgrid(np.arange(lmax + 1), np.arange(lmax + 1), (0, 1), indexing="ij")
         used = (l >= self.spin) & (m <= l) & (m >= part)
         self.used = torch.from_numpy(used).to(device)
         self.ell = torch.from_numpy(l[used]).to(device)
@@ -66,7 +67,7 @@ class Simulator:
         if test == 3:
             with fits.open(os.path.join(test_sets, "test3_tau_grid.fits")) as h:
                 self.tau = h["TAU_VALUES"].data.astype(float)
-                cl = np.stack([h[k].data.astype(float)[:, :LMAX + 1] for k in ("CL_EE", "CL_BB")], 1)
+                cl = np.stack([h[k].data.astype(float)[:, :lmax + 1] for k in ("CL_EE", "CL_BB")], 1)
             self.grid = torch.from_numpy(np.sqrt(np.maximum(cl, 0))).float().to(device)
 
     def parameters(self, n, seed):
@@ -74,12 +75,12 @@ class Simulator:
         rng = np.random.default_rng(seed)
         if self.test == 3:
             return self.tau[rng.integers(0, len(self.tau), size=n)][:, None]
-        return rng.uniform(*PEAK_RANGE, size=(n, self.test))
+        return rng.uniform(*peak_range(self.nside), size=(n, self.test))
 
-    def maps(self, parameters, generator, chunk=4096):
-        """One masked map (n, 1 or 2, npix) for each row of ``parameters``."""
+    def maps(self, parameters, generator, pixels=slice(None), chunk=4096):
+        """One masked map (n, 1 or 2, npix) for each row of ``parameters``, or only the given pixels of it."""
         # one array from the start: the maps of an epoch fill a good part of the memory of a GPU
-        out = torch.empty(len(parameters), 2 if self.spin else 1, len(self.mask), device=self.device)
+        out = torch.empty(len(parameters), 2 if self.spin else 1, len(self.mask[pixels]), device=self.device)
         done = 0
         for p in np.array_split(parameters, max(1, len(parameters) // chunk)):
             if self.test == 3:
@@ -88,7 +89,7 @@ class Simulator:
             else:
                 peaks = torch.from_numpy(p).float().to(self.device)[..., None]
                 ell = self.ell.float()
-                amplitude = torch.sqrt(torch.exp(-((ell - peaks) ** 2) / 50) + 1e-5)
+                amplitude = torch.sqrt(torch.exp(-((ell - peaks) ** 2) / (50 * (self.nside / NSIDE) ** 2)) + 1e-5)
             g = torch.randn(amplitude.shape, generator=generator, device=self.device)
             alm = g.new_zeros(*amplitude.shape[:2], *self.used.shape)
             alm[..., self.used] = g * amplitude * self.rms
@@ -97,24 +98,24 @@ class Simulator:
             m = m.reshape(len(p), -1, m.shape[-1])
             if self.noise > 0:
                 m = m + self.noise * torch.randn(m.shape, generator=generator, device=self.device)
-            out[done:done + len(p)] = m * self.mask
+            out[done:done + len(p)] = (m * self.mask)[..., pixels]
             done += len(p)
         return out
 
 
 def build(arch, test, mask, n_out, dropout=0.0):
     """Network for the maps of one test."""
-    spin = 0 if test == 1 else 2
+    spin, nside = 0 if test == 1 else 2, round((len(mask) / 12) ** 0.5)
     if arch == "nnhealpix":
-        return NNhealpixCNN(NSIDE, 2 if spin else 1, n_out, dropout=dropout)
+        return NNhealpixCNN(nside, 2 if spin else 1, n_out, dropout=dropout)
     if arch == "regression":
-        return SpectrumRegression(NSIDE, n_out, spin)
-    return SpectralCNN(NSIDE, n_out, spins=(spin,), mask=None if mask.all() else mask, isotropic=arch != "general")
+        return SpectrumRegression(nside, n_out, spin)
+    return SpectralCNN(nside, n_out, spins=(spin,), mask=None if mask.all() else mask, isotropic=arch != "general")
 
 
 def load_test(sim, noise, f_sky, root):
     """Archived test maps, masked, on the device of ``sim``, and their parameters."""
-    name, key = {1: (f"test1_cnn_noise{noise:g}.h5", "ell_p"), 2: (f"test2_cnn_fsky{f_sky}.h5", "ell_ep_bp"),
+    name, key = {1: (f"test1_cnn_noise{noise:g}.h5", "ell_p"), 2: (test2_file(f_sky, sim.nside), "ell_ep_bp"),
                  3: ("test3_cnn.h5", "tau_spectrum_index")}[sim.test]
     with h5py.File(os.path.join(root, name)) as h:
         maps, par = h["maps"][:].astype(np.float32), h[key][:].astype(float)
@@ -131,7 +132,7 @@ def archive_deviation(sim, x, parameters, n=8):
 
     It compares the mean pseudo-spectra, and EB correlations, with n simulations of the same parameters.
     """
-    features = SpectrumRegression(NSIDE, 1, sim.spin).to(sim.device).features
+    features = SpectrumRegression(sim.nside, 1, sim.spin).to(sim.device).features
     gen = torch.Generator(sim.device).manual_seed(20261223)
     with torch.no_grad():
         a = features(x).double()
@@ -156,7 +157,8 @@ def percent_error(estimate, truth):
 
 
 def run_name(a):
-    return f"t{a.test}_{a.arch}_{a.protocol}_fsky{a.f_sky:g}_noise{a.noise:g}_seed{a.seed}"
+    nside = "" if a.nside == NSIDE else f"_nside{a.nside}"
+    return f"t{a.test}_{a.arch}_{a.protocol}_fsky{a.f_sky:g}_noise{a.noise:g}{nside}_seed{a.seed}"
 
 
 def main():
@@ -166,6 +168,7 @@ def main():
     p.add_argument("--protocol", required=True, choices=("fresh", "long", "stored", "kt19"))
     p.add_argument("--f_sky", type=float, default=1.0)
     p.add_argument("--noise", type=float, default=0.0, help="rms of the white noise per pixel")
+    p.add_argument("--nside", type=int, default=NSIDE, help="resolution, for Test 2")
     p.add_argument("--seed", type=int, default=42, help="initial weights, parameters, and training maps")
     p.add_argument("--test_sets", required=True, help="directory of the archived test sets (Zenodo 25252749)")
     p.add_argument("--outdir", required=True, help="results, checkpoints, and lock files")
@@ -176,6 +179,8 @@ def main():
     kt19 = a.protocol == "kt19"
     if kt19 and a.arch != "nnhealpix":
         p.error("the protocol kt19 is for nnhealpix only")
+    if a.nside != NSIDE and (a.test != 2 or kt19):
+        p.error("another resolution is only for Test 2, without the protocol kt19")
     s = dict(KT19 if kt19 else RECIPE[a.arch])
     fresh = a.protocol in ("fresh", "long")
     s["epochs"] = a.epochs or s["epochs"] * (2 if a.protocol == "long" else 1)
@@ -195,7 +200,7 @@ def main():
         return
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    sim = Simulator(a.test, a.noise, a.f_sky, a.test_sets, device)
+    sim = Simulator(a.test, a.noise, a.f_sky, a.test_sets, device, a.nside)
     x_test, test_par = load_test(sim, a.noise, a.f_sky, a.test_sets)
     deviation = archive_deviation(sim, x_test, test_par)
     if deviation > 10:
@@ -203,13 +208,17 @@ def main():
     val_par, train_par = sim.parameters(a.n_val, VAL_SEED), sim.parameters(a.n_train, a.seed)
     # a CPU and a GPU draw different random numbers from the same seed: the maps that must not change
     # if a run is resumed on another device, for validation and of the stored protocols, come from the CPU
-    cpu = Simulator(a.test, a.noise, a.f_sky, a.test_sets, torch.device("cpu"))
-    x_val = cpu.maps(val_par, torch.Generator("cpu").manual_seed(VAL_SEED)).to(device)
+    cpu = Simulator(a.test, a.noise, a.f_sky, a.test_sets, torch.device("cpu"), a.nside)
+    # only the observed pixels stay in the memory of the GPU
+    seen = slice(None) if sim.mask.all() else sim.mask.cpu().nonzero()[:, 0]
+    x_val = cpu.maps(val_par, torch.Generator("cpu").manual_seed(VAL_SEED), seen).to(device)
+    x_test = x_test[..., seen]
     source = sim if fresh else cpu
     gen = torch.Generator(source.device).manual_seed(a.seed)
 
     # the networks predict parameters of zero mean and unit variance; for KT19 only tau is rescaled
-    offset, scale = (0.055, 0.05 / 12**0.5) if a.test == 3 else (0.0, 1.0) if kt19 else (12.5, 15 / 12**0.5)
+    offset, scale = (0.055, 0.05 / 12**0.5) if a.test == 3 else (0.0, 1.0) if kt19 else (
+        12.5 * a.nside / NSIDE, 15 / 12**0.5 * a.nside / NSIDE)
     y = torch.from_numpy((train_par - offset) / scale).float().to(device)
 
     torch.manual_seed(a.seed)
@@ -221,18 +230,26 @@ def main():
     else:
         schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, s["lr"], total_steps=s["epochs"] * steps)
 
+    def whole(x):
+        """Maps with all the pixels, from the observed ones."""
+        out = x.new_zeros(*x.shape[:-1], len(sim.mask))
+        out[..., seen] = x
+        return out
+
     def draw():
-        x = source.maps(train_par, gen).to(device)
+        x = source.maps(train_par, gen, seen).to(device)
         return features(x) if a.arch == "regression" else x
 
     def features(x):
         with torch.no_grad():
-            return torch.cat([net.features(q) for q in x.split(2048)])
+            return torch.cat([net.features(whole(q)) for q in x.split(2048)])
+
+    ready = (lambda x: x) if a.arch == "regression" else whole  # from what is in memory to the input of the network
 
     def predict(x):
         net.eval()
         with torch.no_grad():
-            return torch.cat([net(q) for q in x.split(256)]).cpu().numpy().astype(float) * scale + offset
+            return torch.cat([net(ready(q)) for q in x.split(256)]).cpu().numpy().astype(float) * scale + offset
 
     x = draw()
     if a.arch == "regression":  # the spectra need no weights: compute them once, not at every step
@@ -261,7 +278,7 @@ def main():
         total = torch.zeros((), device=device)
         for j in torch.randperm(a.n_train, device=device).split(s["batch"]):
             optimizer.zero_grad(set_to_none=True)
-            loss = nn.functional.mse_loss(net(x[j]), y[j])
+            loss = nn.functional.mse_loss(net(ready(x[j])), y[j])
             loss.backward()
             optimizer.step()
             if not kt19:

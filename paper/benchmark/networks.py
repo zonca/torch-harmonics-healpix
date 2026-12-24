@@ -2,7 +2,7 @@
 
 ``NNhealpixCNN`` is a re-implementation of the network of KT19 (their Sect. 4.2 and Fig. 5): four
 blocks, each a convolution over a pixel and its neighbors with 32 filters, ReLU, and average pooling
-over the four children of each pixel (N_side 16, 8, 4, 2, 1), then dropout, a layer of 48 neurons, and
+over the four children of each pixel (N_side 16, 8, 4, 2, 1; one more block at N_side = 32), then dropout, a layer of 48 neurons, and
 the output. As in the released ``nnhealpix.layers.ConvNeighbours``, the neighbors follow
 ``healpy.get_all_neighbours``, a missing eighth neighbor counts as zero, and there is no bias.
 
@@ -73,7 +73,7 @@ class SpectrumRegression(nn.Module):
     """Three hidden layers of 256 neurons on the pseudo-spectra of the masked maps.
 
     The inputs, from ``features``, are the logarithms of the TT, or EE and BB, pseudo-spectra and, for
-    polarization, the EB spectrum divided by sqrt(EE BB), for l = 2 to 47. They are standardized with
+    polarization, the EB spectrum divided by sqrt(EE BB), for l = 2 to 3 N_side - 1. They are standardized with
     constants computed once, with ``set_normalization``: batch normalization would add noise that limits
     the accuracy, because its constants change from batch to batch.
     """
@@ -82,8 +82,9 @@ class SpectrumRegression(nn.Module):
     std: torch.Tensor
     per_mode: torch.Tensor
 
-    def __init__(self, nside: int, n_out: int, spin: int, lmax: int = 48, width: int = 256):
+    def __init__(self, nside: int, n_out: int, spin: int, width: int = 256):
         super().__init__()
+        lmax = 3 * nside
         self.sht = HealpixSHT(nside, lmax, spin=spin)
         ell, m = torch.arange(lmax)[:, None], torch.arange(lmax)
         self.register_buffer("per_mode", (1.0 + (m > 0)) / (2 * ell + 1), persistent=False)

@@ -37,16 +37,16 @@ def scalar_basis(nside: int, lmax: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 @functools.lru_cache
-def spin2_basis(nside: int, lmax: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return (ell, Y_E, Y_B); rows are the stacked (Q, U) pixels, 2 * npix."""
+def spin2_basis(nside: int, lmax: int, rows: tuple[int, ...] | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return (ell, Y_E, Y_B); rows are the stacked (Q, U) pixels, 2 * npix, or some of them."""
     modes = _modes(lmax, 2)
-    npix = hp.nside2npix(nside)
-    YE = np.empty((2 * npix, len(modes)))
-    YB = np.empty((2 * npix, len(modes)))
+    use = np.arange(2 * hp.nside2npix(nside)) if rows is None else np.array(rows)
+    YE = np.empty((len(use), len(modes)))
+    YB = np.empty((len(use), len(modes)))
     zero = np.zeros(hp.Alm.getsize(lmax), complex)
     for k, (ell, m, val) in enumerate(modes):
         alm = zero.copy()
         alm[hp.Alm.getidx(lmax, ell, m)] = val
-        YE[:, k] = np.concatenate(hp.alm2map_spin([alm, zero], nside, 2, lmax))
-        YB[:, k] = np.concatenate(hp.alm2map_spin([zero, alm], nside, 2, lmax))
+        YE[:, k] = np.concatenate(hp.alm2map_spin([alm, zero], nside, 2, lmax))[use]
+        YB[:, k] = np.concatenate(hp.alm2map_spin([zero, alm], nside, 2, lmax))[use]
     return np.array([x[0] for x in modes]), YE, YB

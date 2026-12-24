@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """List the trainings of the paper, one line of arguments of train.py each.
 
-Usage: python paper/run_list.py {gpu,cpu,names}
+Usage: python paper/run_list.py {gpu,cpu,nside32,names}
 
   gpu    the SpectralCNN, and the same with filters that are not isotropic
   cpu    the spectrum regression and NNhealpix
+  nside32  the three networks at N_side = 32
   names  the names of all the runs, as train.py calls their files
 """
 
@@ -22,6 +23,10 @@ FRESH = TEST2 + TEST2_NOISE + TEST3 + TEST1
 STORED = TEST2 + TEST2_NOISE[:2]
 KT19 = TEST1 + TEST2 + TEST3
 GENERAL = LONG = [(2, "1.0", 0), (2, "0.1", 0)]
+
+
+def nside32():
+    return [f"{q} --nside 32" for a in ("spectral", "nnhealpix", "regression") for q in lines(a, "fresh", [(2, "0.1", 0)])]
 
 
 def lines(arch, protocol, configurations, seeds=SEEDS):
@@ -43,11 +48,11 @@ def cpu():
 
 def names():
     out = []
-    for q in gpu() + cpu():
-        _, test, _, arch, _, protocol, _, f_sky, _, noise, _, seed = q.split()
-        out.append(f"t{test}_{arch}_{protocol}_fsky{float(f_sky):g}_noise{noise}_seed{seed}")
+    for q in gpu() + cpu() + nside32():
+        _, test, _, arch, _, protocol, _, f_sky, _, noise, _, seed, *nside = q.split()
+        out.append(f"t{test}_{arch}_{protocol}_fsky{float(f_sky):g}_noise{noise}{'_nside32' if nside else ''}_seed{seed}")
     return out
 
 
 if __name__ == "__main__":
-    print("\n".join({"gpu": gpu, "cpu": cpu, "names": names}[sys.argv[1]]()))
+    print("\n".join({"gpu": gpu, "cpu": cpu, "nside32": nside32, "names": names}[sys.argv[1]]()))

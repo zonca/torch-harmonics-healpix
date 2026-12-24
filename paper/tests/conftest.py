@@ -40,6 +40,13 @@ def test_sets(tmp_path_factory, polarization, scalar):
         with h5py.File(root / f"test2_cnn_fsky{f}.h5", "w") as h:
             h["maps"], h["ell_ep_bp"] = polarization[0][:80], polarization[1][:80]
             h["mask"] = sky_mask(f).astype(np.float32)
+    # another resolution, small to be fast: half the N_side, and multipoles half as large
+    par, ell = rng.uniform(2.5, 10, (100, 2)), np.arange(24)
+    cl = np.exp(-((ell - par[..., None]) ** 2) / 12.5) + 1e-5
+    np.random.seed(6)
+    with h5py.File(root / "test2_cnn_nside8_fsky0.5.h5", "w") as h:
+        h["maps"] = np.array([hp.synfast([0 * ell, e, b, 0 * ell], 8, lmax=23, new=True)[1:] for e, b in cl])
+        h["ell_ep_bp"], h["mask"] = par, sky_mask(0.5, 8).astype(np.float32)
     # toy spectra of Test 3: an amplitude tau^2 at low l on top of a fixed spectrum, and faint B modes
     from astropy.io import fits
     tau = rng.uniform(0.03, 0.08, 300)

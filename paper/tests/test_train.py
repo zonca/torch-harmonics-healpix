@@ -74,6 +74,12 @@ def test_simulated_and_archived_tau_maps_have_the_same_spectra(test_sets):
     assert np.abs(z).max() < 5 and z.std() < 1.5
 
 
+def test_simulator_can_return_only_some_pixels():
+    sim, seen = train.Simulator(2, 5, 0.05, None, CPU), sky_mask(0.05)
+    par, gen = np.array([[8.0, 15.0]] * 3), lambda: torch.Generator().manual_seed(1)
+    assert torch.equal(sim.maps(par, gen(), seen), sim.maps(par, gen())[..., seen])
+
+
 def test_simulator_applies_the_mask():
     x = simulate(train.Simulator(2, 5, 0.05, None, CPU), [[8.0, 15.0]]).numpy()
     m = sky_mask(0.05)
@@ -137,7 +143,7 @@ def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
     """
     calls, make = [], train.Simulator.maps
     monkeypatch.setattr(train.Simulator, "maps",
-                        lambda self, par, gen: calls.append((par.copy(), make(self, par, gen))) or calls[-1][1])
+                        lambda self, par, gen, *a: calls.append((par.copy(), make(self, par, gen, *a))) or calls[-1][1])
     run_main(train, *SMALL, "--arch", "nnhealpix", "--protocol", protocol, "--epochs", 3,
              "--test_sets", test_sets, "--outdir", tmp_path)
     drawn = [c for c in calls if len(c[0]) == 96]
@@ -146,7 +152,8 @@ def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
     assert all(not (c[1] == drawn[0][1]).all() for c in drawn[1:])
     if draws == 1:
         cpu = train.Simulator(2, 0.0, 0.05, test_sets, torch.device("cpu"))
-        assert torch.equal(drawn[0][1], make(cpu, drawn[0][0], torch.Generator().manual_seed(42)))
+        want = make(cpu, drawn[0][0], torch.Generator().manual_seed(42))
+        assert torch.equal(drawn[0][1], want[..., sky_mask(0.05)])  # only the observed pixels are kept
     r = json.loads((tmp_path / f"t2_nnhealpix_{protocol}_fsky0.05_noise0_seed42.json").read_text())
     assert len(r["history"]) == 3 and r["maps_seen"] == 96 * draws
     settings = train.KT19 if protocol == "kt19" else train.RECIPE["nnhealpix"]
@@ -172,6 +179,25 @@ def test_stored_results_are_consistent(test_sets, tmp_path, arch):
     with torch.no_grad():
         y = net.eval()(net.features(x) if arch == "regression" else x).numpy()
     assert np.allclose(y * 15 / 12**0.5 + 12.5, z["test_pred"], rtol=1e-4)
+
+
+@pytest.mark.parametrize("arch", ["spectral", "nnhealpix", "regression"])
+def test_another_resolution(test_sets, tmp_path, arch):
+    """At N_side = 8 the peaks are between 2.5 and 10; the stored network, given the archived maps, gives the stored estimates."""
+    run_main(train, "--test", 2, "--f_sky", 0.5, "--nside", 8, "--arch", arch, "--protocol", "fresh", "--n_train", 64, "--n_val", 32,
+             "--epochs", 1, "--test_sets", test_sets, "--outdir", tmp_path)
+    out = tmp_path / f"t2_{arch}_fresh_fsky0.5_noise0_nside8_seed42"
+    z, r = np.load(f"{out}_pred.npz"), json.loads(Path(f"{out}.json").read_text())
+    assert r["nside"] == 8 and r["archive_deviation"] < 6  # the simulator agrees with maps of healpy
+    assert 2.5 <= z["val_true"].min() < 3 and 9.5 < z["val_true"].max() <= 10
+    with h5py.File(test_sets / "test2_cnn_nside8_fsky0.5.h5") as h:
+        x, par = torch.from_numpy(h["maps"][:] * h["mask"][:]).float(), h["ell_ep_bp"][:]
+    assert np.array_equal(z["test_true"], par)
+    net = train.build(arch, 2, torch.from_numpy(sky_mask(0.5, 8)).float(), 2)
+    net.load_state_dict(torch.load(f"{out}.pt", weights_only=True))
+    with torch.no_grad():
+        y = net.eval()(net.features(x) if arch == "regression" else x).numpy()
+    assert np.allclose(6.25 + 7.5 / 12**0.5 * y, z["test_pred"], rtol=1e-4)
 
 
 def test_kt19_protocol_is_for_nnhealpix_only(test_sets, tmp_path):
@@ -303,7 +329,7 @@ def test_tau_is_predicted_in_physical_units(test_sets, tmp_path):
 
 
 def test_run_list_matches_the_names_of_the_runs(test_sets, tmp_path, monkeypatch, capsys):
-    lines, names = run_list.gpu() + run_list.cpu(), run_list.names()
+    lines, names = run_list.gpu() + run_list.cpu() + run_list.nside32(), run_list.names()
     assert len(lines) == len(set(lines)) == len(names) == len(set(names))
     assert {q.split()[3] for q in lines} == set(train.RECIPE)
     assert all(q.split()[3] in ("spectral", "general") for q in run_list.gpu())

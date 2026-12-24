@@ -47,6 +47,15 @@ def test_exact_posterior_is_calibrated_on_the_cut_sky(test_sets, tmp_path, noise
     assert (100 * np.abs(z["mean"] / z["truth"] - 1)).mean() < limit
 
 
+def test_exact_posterior_at_another_resolution(test_sets, tmp_path):
+    run_main(exact_posterior, "--test", 2, "--f_sky", 0.5, "--noise", 0.5, "--nside", 8, "--K", 14,
+             "--test_sets", test_sets, "--outdir", tmp_path)
+    z = np.load(tmp_path / "exact_t2_fsky0.5_noise0.5_nside8_K14_reg0.0001.npz")
+    pull = (z["mean"] - z["truth"]) / z["sd"]
+    assert abs(pull.mean()) < 0.35 and 0.8 < pull.std() < 1.2  # 200 estimates
+    assert z["mean"].min() > 2.5 and z["mean"].max() < 10 and (100 * np.abs(z["mean"] / z["truth"] - 1)).mean() < 10
+
+
 def test_exact_posterior_full_sky_matches_the_harmonic_route(test_sets, tmp_path):
     """On the full sky the same posterior follows from least-squares a_lm, without a pixel covariance.
 

@@ -5,6 +5,7 @@ The files are archived at https://doi.org/10.5281/zenodo.25252749, 1000 maps per
 
   test1_cnn_noise{0,5,10,15}.h5             maps (n, npix) with noise, ell_p
   test2_cnn_fsky{1.0,0.5,0.2,0.1,0.05}.h5   maps (n, 2, npix), noiseless, ell_ep_bp, mask
+  test2_cnn_nside32_fsky0.1.h5              the same at N_side = 32, with the multipoles of the spectra doubled
   test3_cnn.h5                              maps (n, 2, npix), noiseless, tau_spectrum_index, mask
   test3_tau_grid.fits                       5000 pairs of CAMB spectra and their values of tau
 
@@ -12,7 +13,7 @@ The maps of Tests 2 and 3 are stored without the mask. The second column of tau_
 the row of the grid. TEST_SETS.md describes the files for the users of the archive.
 
 Usage:
-  python paper/make_test_sets.py DIR           write the files; computes the CAMB grid if it is missing
+  python paper/make_test_sets.py DIR           write the files that are missing, also the CAMB grid
   python paper/make_test_sets.py DIR --check   compare the first maps of every file, seconds
 """
 
@@ -24,11 +25,11 @@ import h5py
 import numpy as np
 from astropy.io import fits
 
-from benchmark.maps import LMAX, NSIDE, PEAK_RANGE, TAU_RANGE, camb_spectra, peak_spectrum, polarization_map, scalar_map, sky_mask
+from benchmark.maps import (NSIDE, PEAK_RANGE, TAU_RANGE, camb_spectra, peak_range, peak_spectrum, polarization_map, scalar_map,
+                            sky_mask, test2_file)
 
 N_MAPS, SEED = 1000, 9999
 N_GRID, GRID_SEED = 5000, 142
-ELL = np.arange(LMAX + 1)
 
 
 def tau_grid(path):
@@ -50,11 +51,12 @@ def make_sets(grid, n_maps):
         rng = np.random.default_rng(SEED + 1000)
         yield f"test1_cnn_noise{noise}.h5", dict(maps=np.array([scalar_map(p, noise, rng) for p in peak[:n_maps]]), ell_p=peak)
     # Test 2: the same skies for all the masks
-    rng = np.random.default_rng(SEED)
-    peaks = np.array([rng.uniform(*PEAK_RANGE, N_MAPS) for _ in "EB"]).astype(np.float32).T
-    maps = np.array([polarization_map(peak_spectrum(ELL, e), peak_spectrum(ELL, b), rng) for e, b in peaks[:n_maps]])
-    for f_sky in (1.0, 0.5, 0.2, 0.1, 0.05):
-        yield f"test2_cnn_fsky{f_sky}.h5", dict(maps=maps, ell_ep_bp=peaks, mask=sky_mask(f_sky).astype(np.float32))
+    for nside, skies in ((NSIDE, (1.0, 0.5, 0.2, 0.1, 0.05)), (32, (0.1,))):
+        rng, ell = np.random.default_rng(SEED), np.arange(3 * nside)
+        peaks = np.array([rng.uniform(*peak_range(nside), N_MAPS) for _ in "EB"]).astype(np.float32).T
+        maps = np.array([polarization_map(*(peak_spectrum(ell, p, nside) for p in eb), rng, nside) for eb in peaks[:n_maps]])
+        for f_sky in skies:
+            yield test2_file(f_sky, nside), dict(maps=maps, ell_ep_bp=peaks, mask=sky_mask(f_sky, nside).astype(np.float32))
     tau, ee, bb = grid
     rng = np.random.default_rng(SEED)
     row = rng.integers(0, len(tau), N_MAPS)
@@ -67,9 +69,10 @@ def attributes(name):
     test = int(name[4])
     noise = float(name[:-3].split("noise")[1]) if test == 1 else 0.0
     f_sky = float(name[:-3].split("fsky")[1]) if test == 2 else 1.0
-    out = dict(test=test, nside=NSIDE, lmax=LMAX, ordering="RING", n_maps=N_MAPS, seed=SEED, noise_std=noise, f_sky=f_sky)
+    nside = int(name.split("nside")[1].split("_")[0]) if "nside" in name else NSIDE
+    out = dict(test=test, nside=nside, lmax=3 * nside - 1, ordering="RING", n_maps=N_MAPS, seed=SEED, noise_std=noise, f_sky=f_sky)
     if test < 3:
-        out["sigma_p"] = 5.0  # width of the peak of the spectra
+        out["sigma_p"] = 5.0 * nside / NSIDE  # width of the peak of the spectra
     out["description"] = {1: "scalar maps with noise; ell_p: peak of the spectrum",
                           2: "noiseless Q and U maps, not masked; ell_ep_bp: peaks of the EE and BB spectra",
                           3: "noiseless Q and U maps; tau_spectrum_index: tau, and row of test3_tau_grid.fits"}[test]
@@ -85,6 +88,9 @@ def main():
     os.makedirs(a.dir, exist_ok=True)
     grid = tau_grid(os.path.join(a.dir, "test3_tau_grid.fits"))
     for name, data in make_sets(grid, a.n_check if a.check else N_MAPS):
+        if not a.check and os.path.exists(os.path.join(a.dir, name)):
+            print(name, "exists", flush=True)
+            continue
         with h5py.File(os.path.join(a.dir, name), "r" if a.check else "w") as h:
             if a.check:
                 for k, v in data.items():

@@ -29,7 +29,7 @@ import numpy as np
 from scipy.linalg import solve_triangular
 
 from benchmark.basis import scalar_basis, spin2_basis
-from benchmark.maps import LMAX, NSIDE, add_test_noise
+from benchmark.maps import LMAX, NSIDE, add_test_noise, peak_range, test2_file
 from benchmark.maps import peak_spectrum as peak
 
 
@@ -70,11 +70,14 @@ def main():
     p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
     p.add_argument("--f_sky", type=float, default=1.0)
     p.add_argument("--noise", type=float, default=0.0, help="white noise rms per pixel")
+    p.add_argument("--nside", type=int, default=NSIDE, help="resolution, for Test 2")
     p.add_argument("--K", type=int, default=20, help="Chebyshev nodes per parameter; the paper uses 32")
     p.add_argument("--reg", type=float, default=1e-4, help="rms of the regularizing white noise")
     p.add_argument("--test_sets", required=True)
     p.add_argument("--outdir", required=True)
     a = p.parse_args()
+    if a.nside != NSIDE and a.test != 2:
+        p.error("another resolution is only for Test 2")
     t0 = time.time()
     rng = np.random.default_rng(7)
     sig = float(np.hypot(a.noise, a.reg))
@@ -91,20 +94,20 @@ def main():
         est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()), g)] for k in range(X.shape[1])])
         mode = g[G.argmax(0)][:, None]
     elif a.test == 2:
-        with h5py.File(f"{a.test_sets}/test2_cnn_fsky{a.f_sky}.h5") as h:
+        with h5py.File(f"{a.test_sets}/{test2_file(a.f_sky, a.nside)}") as h:
             d, truth, mask = h["maps"][:], h["ell_ep_bp"][:].astype(float), h["mask"][:] > 0
         d = add_test_noise(d, a.noise)
         obs = np.where(np.r_[mask, mask])[0]
         X = d.reshape(len(d), -1).T[obs]
         X = X + a.reg * rng.standard_normal(X.shape)
-        ell, YE, YB = spin2_basis(NSIDE, LMAX)
-        YE, YB = YE[obs], YB[obs]
-        x, nod = nodes(a.K)
-        SE = [(YE * peak(ell, q)) @ YE.T + sig**2 * np.eye(len(obs)) for q in nod]
-        SB = [(YB * peak(ell, q)) @ YB.T for q in nod]
+        ell, YE, YB = spin2_basis(a.nside, 3 * a.nside - 1, tuple(obs))
+        lo, hi = peak_range(a.nside)
+        x, nod = nodes(a.K, lo, hi)
+        SE = [(YE * peak(ell, q, a.nside)) @ YE.T + sig**2 * np.eye(len(obs)) for q in nod]
+        SB = [(YB * peak(ell, q, a.nside)) @ YB.T for q in nod]
         L = np.array([[lnl_nodes(E + B, X) for B in SB] for E in SE])
-        g = np.linspace(5, 20, 1501)
-        V = interp(x, g)
+        g = np.linspace(lo, hi, 1501)
+        V = interp(x, g, lo, hi)
         est, mode = np.empty((X.shape[1], 2, 3)), np.empty((X.shape[1], 2))
         for k in range(X.shape[1]):
             G = V @ L[:, :, k] @ V.T
@@ -135,7 +138,8 @@ def main():
     mean, sd, med = est[:, :, 0], est[:, :, 1], est[:, :, 2]
     pct = lambda e: (100 * np.abs(e - truth) / truth)
     pull = (mean - truth) / sd
-    tag = f"exact_t{a.test}_fsky{a.f_sky:g}_noise{a.noise:g}_K{a.K}_reg{a.reg:g}"
+    nside = "" if a.nside == NSIDE else f"_nside{a.nside}"
+    tag = f"exact_t{a.test}_fsky{a.f_sky:g}_noise{a.noise:g}{nside}_K{a.K}_reg{a.reg:g}"
     res = dict({k: v for k, v in vars(a).items() if k not in ("test_sets", "outdir")}, pct_mean_est=pct(mean).mean(0).tolist(),
                pct_mean_est_sem=(pct(mean).std(0) / len(mean)**0.5).tolist(),
                pct_mode=pct(mode).mean(0).tolist(), pct_min_frac=pct(med).mean(0).tolist(),
