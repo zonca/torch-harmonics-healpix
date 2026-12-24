@@ -78,6 +78,7 @@ maps, and can check that the code still reproduces them. Figures and tables are 
 | `rotations.py` | how much of the errors depends on the orientation of the sky |
 | `dynamic_range.py` | role of the faint multipoles |
 | `summarize.py` | statistics of all the estimators, in `results/summary.json` |
+| `MODEL_CARD.md` | description of the trained networks, for Hugging Face |
 | `validate.py` | checks of the maps and of all the results |
 
 ## Tests

@@ -3,6 +3,9 @@
 import fcntl
 import json
 import re
+import sys
+import types
+from pathlib import Path
 
 import h5py
 import healpy as hp
@@ -263,3 +266,19 @@ def test_run_list_matches_the_names_of_the_runs(test_sets, tmp_path, monkeypatch
     for q in lines:
         run_main(train, *q.split(), "--test_sets", test_sets, "--outdir", tmp_path)
     assert made == names
+
+
+def test_example_of_the_model_card(test_sets, tmp_path, monkeypatch):
+    """The code in MODEL_CARD.md gives the stored predictions."""
+    run_main(train, "--test", 2, "--arch", "spectral", "--protocol", "fresh", "--n_train", 64, "--n_val", 32,
+             "--epochs", 1, "--test_sets", test_sets, "--outdir", tmp_path / "networks")
+    card = (Path(train.__file__).parent / "MODEL_CARD.md").read_text()
+    code = re.search(r"```python\n(.*?)```", card, re.S)[1]
+    hub = types.ModuleType("huggingface_hub")
+    hub.hf_hub_download = lambda repository, name: str(tmp_path / name)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+    with h5py.File(test_sets / "test2_cnn_fsky1.0.h5") as h:
+        names = {"qu": torch.from_numpy(h["maps"][:]).float()}
+    exec(code, names)
+    stored = np.load(tmp_path / "networks" / "t2_spectral_fresh_fsky1_noise0_seed42_pred.npz")["test_pred"]
+    assert np.allclose(names["peaks"].numpy(), stored, rtol=1e-4)
