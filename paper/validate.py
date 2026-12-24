@@ -361,8 +361,9 @@ def check_run(rep, name, z, run, labels, exact):
             rep.check("runs", f"{name}: {k} maps in the training set", len(both) < 0.1 * len(other), f"{len(both)} labels")
     a, b = e("val").mean(1), e("test").mean(1)
     rep.sigma("validation against test", name, (b.mean() - a.mean()) / np.hypot(a.std() / len(a) ** 0.5, b.std() / len(b) ** 0.5), 4.5)
-    if m[3] in ("fresh", "long"):  # with fresh maps there is no overfitting: the last epoch is as good as the best one
-        rep.check("converged", name, val[-1] < 1.03 * min(val), f"{val[-1]:.3f}% at the end, {min(val):.3f}% at best")
+    if m[3] in ("fresh", "long"):  # with fresh maps there is no overfitting: the end is as good as the best epoch
+        end = min(val[-3:])  # one epoch alone can fluctuate by a few per cent
+        rep.check("converged", name, end < 1.03 * min(val), f"{end:.3f}% at the end, {min(val):.3f}% at best")
 
 
 def check_group(rep, cfg, preds):

@@ -13,8 +13,9 @@ The first three share the settings in ``RECIPE``: the Adam optimizer, a learning
 to its maximum and then falls to zero (one cycle), and a fixed number of epochs. In all the cases the
 loss is the mean squared error, and the weights of the epoch with the smallest validation error are kept.
 
-All the networks see the same masks, validation maps, and test maps. Before training, the simulated maps
-are compared with the archived ones, and the run stops if they differ.
+All the networks see the same masks and test maps, and validation maps with the same parameters. (The random numbers of
+PyTorch differ between a CPU and each model of GPU.) Before training, the simulated maps are compared with the archived
+ones, and the run stops if they differ.
 
 A run that is interrupted resumes from its last epoch. It writes, in --outdir, NAME.json (settings,
 history, errors), NAME_pred.npz (predictions for the test and validation maps), and NAME.pt (weights).

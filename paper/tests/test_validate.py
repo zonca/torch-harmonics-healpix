@@ -244,10 +244,10 @@ def test_output_of_the_real_training_script_is_accepted(tmp_path, scalar, test_s
     assert len(run["history"]) == {"kt19": 7, "fresh": 30, "long": 60}[protocol]
     monkeypatch.setattr(validate, "N_VAL", 100)
 
-    def failed():
+    def failed(converged=False):
         rep = validate.Report()
         validate.check_run(rep, name, z, run, {"t1_fsky1_noise5": scalar[1][:24]}, {})
-        return [f for f in rep.failed if not f.startswith("converged")]
+        return [f for f in rep.failed if f.startswith("converged") == converged]
 
     monkeypatch.setattr(validate, "N_TRAIN", 400)
     monkeypatch.setattr(validate, settings, small)
@@ -255,6 +255,11 @@ def test_output_of_the_real_training_script_is_accepted(tmp_path, scalar, test_s
     other = dict(small, stop=5) if protocol == "kt19" else {arch: dict(small[arch], epochs=31)}
     monkeypatch.setattr(validate, settings, other)
     assert any("last epoch" in f for f in failed())
+
+    history = run["history"]
+    for tail, accepted in (([1.0, 1.0, 1.1], True), ([1.1, 1.1, 1.1], False)):  # a fluctuation, and overfitting
+        run["history"] = [[*q[:2], 1.0, q[3]] for q in history[:-3]] + [[*q[:2], v, q[3]] for q, v in zip(history[-3:], tail)]
+        assert bool(failed(converged=True)) == (protocol != "kt19" and not accepted)
 
 
 def test_learning_rates_of_the_kt19_protocol_are_those_of_pytorch():
