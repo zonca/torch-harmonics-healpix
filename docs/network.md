@@ -61,6 +61,8 @@ These settings work well for the problems of the paper. [The example](example.md
 - **New maps at each epoch.** If the maps are simulations, draw them again at every epoch with
   [`InverseHealpixSHT`](transforms.md), instead of storing them: on a GPU it takes a small fraction of the time.
 - **No dropout and no weight decay.** With new maps at each epoch there is nothing to overfit.
+- **Keep the weights of the epoch with the smallest validation error.** The error can change by a few per cent from one
+  epoch to the next, even at the end of the training, because the averages of the batch normalization fluctuate.
 - **One network for each mask.** The network learns the effects of the mask it is trained with.
 
 With the mean squared error as the loss, the output is an estimate of the *posterior mean* of the parameters, with the
