@@ -34,7 +34,9 @@ def test_the_origin_of_the_errors_is_recognized(tmp_path, monkeypatch):
     for s in (1, 2, 3):
         for name, p in (("blind_stored", blind), ("random_stored", truth + noise())):
             np.savez(tmp_path / "networks" / f"t2_{name}_fsky1_noise0_seed{s}_pred.npz", test_pred=p, test_true=truth)
+    np.savez(tmp_path / "networks" / "t2_blind_long_fsky1_noise0_seed1_pred.npz", test_pred=blind, test_true=truth)
     run_main(error_origin, "--test_sets", tmp_path, "--results", tmp_path)
     r = json.loads((tmp_path / "error_origin.json").read_text())["network"]
     assert r["blind_stored"]["noise"]["3"] > 0.9 > 0.7 > r["blind_stored"]["exact"] and r["blind_stored"]["seeds"] > 0.999
+    assert r["blind_long"]["seeds"] is None and r["blind_long"]["exact"] == pytest.approx(r["blind_stored"]["exact"])
     assert max(abs(v) for v in (*r["random_stored"]["noise"].values(), r["random_stored"]["seeds"])) < 0.2

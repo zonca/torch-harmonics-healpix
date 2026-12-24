@@ -10,7 +10,8 @@ correlates the errors of the seeds of a network: errors common to all the seeds 
 the randomness of the training.
 
 Usage: python paper/error_origin.py --test_sets $TS
-Writes RESULTS/error_origin.json: {"network": {name: {"exact": r, "noise": {sigma: r}, "seeds": r}}}.
+Writes RESULTS/error_origin.json: {"network": {name: {"exact": r, "noise": {sigma: r}, "seeds": r}}}, with
+"seeds" null for a network trained with one seed.
 """
 
 import argparse
@@ -79,9 +80,10 @@ def main():
     for k, e in runs.items():
         out[k] = {"exact": float(np.mean([correlation(x, exact) for x in e])),
                   "noise": {str(s): float(np.mean([correlation(x, noisy[s]) for x in e])) for s in SIGMAS},
-                  "seeds": float(np.mean([correlation(e[i], e[j]) for i in range(len(e)) for j in range(i)] or [np.nan])),
+                  "seeds": float(np.mean([correlation(e[i], e[j]) for i in range(len(e)) for j in range(i)])) if len(e) > 1 else None,
                   "n_seeds": len(e)}
-        print(k, {q: np.round(v, 2) if not isinstance(v, dict) else {s: round(r, 2) for s, r in v.items()} for q, v in out[k].items()})
+        noise = ", ".join(f"{r:.2f} (noise {s})" for s, r in out[k]["noise"].items())
+        print(f"{k:20s} correlation with the exact posterior {out[k]['exact']:.2f} (no noise), {noise}")
     err = float(100 * np.mean(np.abs(exact) / truth))
     print(f"error of the exact posterior: {err:.2f}%")
     with open(os.path.join(a.results, "error_origin.json"), "w") as h:
