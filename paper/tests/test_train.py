@@ -130,7 +130,10 @@ SMALL = ("--n_train", 96, "--n_val", 32, "--f_sky", 0.05, "--test", 2)
 
 @pytest.mark.parametrize("protocol,draws", [("stored", 1), ("kt19", 1), ("fresh", 3), ("long", 3)])
 def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
-    """'fresh' and 'long' draw the training maps at every epoch, with the same parameters; the others only once."""
+    """'fresh' and 'long' draw the training maps at every epoch, with the same parameters; the others only once.
+
+    On a computer with a GPU this also checks that the maps drawn once are those of the CPU.
+    """
     calls, make = [], train.Simulator.maps
     monkeypatch.setattr(train.Simulator, "maps",
                         lambda self, par, gen: calls.append((par.copy(), make(self, par, gen))) or calls[-1][1])
@@ -140,6 +143,9 @@ def test_protocols(test_sets, tmp_path, monkeypatch, protocol, draws):
     assert len(drawn) == draws
     assert all((c[0] == drawn[0][0]).all() for c in drawn)
     assert all(not (c[1] == drawn[0][1]).all() for c in drawn[1:])
+    if draws == 1:
+        cpu = train.Simulator(2, 0.0, 0.05, test_sets, torch.device("cpu"))
+        assert torch.equal(drawn[0][1], make(cpu, drawn[0][0], torch.Generator().manual_seed(42)))
     r = json.loads((tmp_path / f"t2_nnhealpix_{protocol}_fsky0.05_noise0_seed42.json").read_text())
     assert len(r["history"]) == 3 and r["maps_seen"] == 96 * draws
     settings = train.KT19 if protocol == "kt19" else train.RECIPE["nnhealpix"]

@@ -5,7 +5,8 @@
 
   fresh   a new realization of the 10^5 training maps at every epoch, with the same parameters
   long    as fresh, with twice the epochs, to test whether the training is long enough
-  stored  10^5 maps, generated once and used at every epoch
+  stored  10^5 maps, generated once and used at every epoch. They are drawn on the CPU, so that a seed gives the
+          same maps on every device, also when a run resumes on another one
   kt19    the protocol of KT19, for NNhealpix only: stored maps, batches of 32, dropout 0.2, learning
           rate from 1e-3, divided by 10 after 5 epochs without improvement, stop after 20
 
@@ -201,7 +202,8 @@ def main():
         raise RuntimeError(f"{name}: simulated maps differ from the archived ones by {deviation:.0f} sigma")
     val_par, train_par = sim.parameters(a.n_val, VAL_SEED), sim.parameters(a.n_train, a.seed)
     x_val = sim.maps(val_par, torch.Generator(device).manual_seed(VAL_SEED))
-    gen = torch.Generator(device).manual_seed(a.seed)
+    source = sim if fresh else Simulator(a.test, a.noise, a.f_sky, a.test_sets, torch.device("cpu"))
+    gen = torch.Generator(source.device).manual_seed(a.seed)
 
     # the networks predict parameters of zero mean and unit variance; for KT19 only tau is rescaled
     offset, scale = (0.055, 0.05 / 12**0.5) if a.test == 3 else (0.0, 1.0) if kt19 else (12.5, 15 / 12**0.5)
@@ -217,7 +219,7 @@ def main():
         schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, s["lr"], total_steps=s["epochs"] * steps)
 
     def draw():
-        x = sim.maps(train_par, gen)
+        x = source.maps(train_par, gen).to(device)
         return features(x) if a.arch == "regression" else x
 
     def features(x):
