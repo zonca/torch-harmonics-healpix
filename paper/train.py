@@ -75,7 +75,9 @@ class Simulator:
 
     def maps(self, parameters, generator, chunk=4096):
         """One masked map (n, 1 or 2, npix) for each row of ``parameters``."""
-        out = []
+        # one array from the start: the maps of an epoch fill a good part of the memory of a GPU
+        out = torch.empty(len(parameters), 2 if self.spin else 1, len(self.mask), device=self.device)
+        done = 0
         for p in np.array_split(parameters, max(1, len(parameters) // chunk)):
             if self.test == 3:
                 row = np.abs(self.tau[None] - p).argmin(1)
@@ -92,8 +94,9 @@ class Simulator:
             m = m.reshape(len(p), -1, m.shape[-1])
             if self.noise > 0:
                 m = m + self.noise * torch.randn(m.shape, generator=generator, device=self.device)
-            out.append(m * self.mask)
-        return torch.cat(out)
+            out[done:done + len(p)] = m * self.mask
+            done += len(p)
+        return out
 
 
 def build(arch, test, mask, n_out, dropout=0.0):
@@ -241,6 +244,7 @@ def main():
             break
         t0, lr = time.time(), optimizer.param_groups[0]["lr"]
         if a.protocol == "fresh" and epoch > 1:
+            del x  # before the next maps need its memory
             x = draw()
         net.train()
         total = torch.zeros((), device=device)
