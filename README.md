@@ -1,6 +1,7 @@
 # torch-harmonics-healpix
 
 [![tests](https://github.com/zonca/torch-harmonics-healpix/actions/workflows/tests.yml/badge.svg)](https://github.com/zonca/torch-harmonics-healpix/actions/workflows/tests.yml)
+[![documentation](https://readthedocs.org/projects/torch-harmonics-healpix/badge/?version=latest)](https://torch-harmonics-healpix.readthedocs.io/en/latest/)
 
 [HEALPix](https://healpix.sourceforge.io) maps in [torch-harmonics](https://github.com/NVIDIA/torch-harmonics):
 
