@@ -53,6 +53,7 @@ python paper/run_list.py cpu
 python paper/dynamic_range.py --out $R/dynamic_range.json
 python paper/input_information.py --test_sets $TS
 python paper/error_origin.py --test_sets $TS
+python paper/rotations.py --test_sets $TS --weights $R/networks
 # collect and check everything
 python paper/summarize.py
 python paper/validate.py --test_sets $TS --complete
@@ -74,6 +75,7 @@ maps, and can check that the code still reproduces them. Figures and tables are 
 | `exact_posterior.py`, `pseudo_spectrum_fits.py` | estimators without training |
 | `input_information.py` | the best error possible with the input of each network |
 | `error_origin.py` | what the networks miss, map by map |
+| `rotations.py` | how much of the errors depends on the orientation of the sky |
 | `dynamic_range.py` | role of the faint multipoles |
 | `summarize.py` | statistics of all the estimators, in `results/summary.json` |
 | `validate.py` | checks of the maps and of all the results |

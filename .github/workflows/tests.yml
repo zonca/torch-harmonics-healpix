@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [test_train.py, test_validate.py, "test_exact_posterior.py test_error_origin.py", "test_input_information.py test_networks.py test_summarize.py"]
+        tests: [test_train.py, test_validate.py, "test_exact_posterior.py test_error_origin.py", "test_input_information.py test_networks.py test_rotations.py test_summarize.py"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

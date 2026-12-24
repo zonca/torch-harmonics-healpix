@@ -14,6 +14,7 @@ comparisons are paired.
 | `dynamic_range.json` | exact error against noise, and Fisher information by level of the spectrum | `dynamic_range.py` |
 | `input_information.json` | errors with only the coefficients up to l = 32, the input of the SpectralCNN, and with a Gaussian likelihood for the spectra | `input_information.py` |
 | `error_origin.json` | correlation of the errors of the networks with those of the optimum on noisy maps | `error_origin.py` |
+| `rotations.json` | error of the networks, the same averaged over 8 orientations of each map, and share of the squared error that depends on the orientation | `rotations.py` |
 | `summary.json` | every statistic quoted in the paper | `summarize.py` |
 
 **Names of the networks:** `t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}`. The networks are `spectral`,
