@@ -32,6 +32,10 @@ same name the settings, the history of the training, and the errors on the test 
 
 ## Use
 
+```bash
+pip install git+https://github.com/zonca/torch-harmonics-healpix huggingface_hub
+```
+
 ```python
 import torch
 from huggingface_hub import hf_hub_download
