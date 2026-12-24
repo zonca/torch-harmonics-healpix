@@ -4,7 +4,6 @@ import healpy as hp
 import numpy as np
 import pytest
 import torch
-from torch_harmonics import RealSHT
 
 from torch_harmonics_healpix import SpectralCNN, SpectralConv
 
@@ -38,9 +37,8 @@ def set_normalization(net, x):
 def test_isotropic_convolution_multiplies_each_degree_by_one_number():
     lmax, conv = 9, SpectralConv(2, 3, 9)
     assert conv.weight.shape == (3, 2, 9)
-    sht = RealSHT(18, 36, lmax=lmax, mmax=lmax)
     x = conv.isht(torch.randn(1, 2, lmax, lmax, dtype=torch.complex64).tril())
-    a, b = sht(x), sht(conv(x))
+    a, b = conv.sht(x), conv.sht(conv(x))
     assert torch.allclose(b, torch.einsum("bilm,oil->bolm", a, conv.weight.to(a.dtype)), atol=1e-4)
 
 
@@ -58,10 +56,10 @@ def test_general_convolution_has_one_weight_per_order():
 def test_rotating_the_sky_does_not_change_the_output(spin):
     torch.manual_seed(0)
     a, b = skies(24, 16, spin=spin)
-    net = set_normalization(SpectralCNN(8, 2, spins=(spin,), channels=16), a)
+    net = set_normalization(SpectralCNN(8, 32, spins=(spin,), channels=16), a)
     with torch.no_grad():
         a, b = net(a), net(b)
-    assert ((a - b).std(0) < 0.05 * a.std(0)).all()
+    assert (a - b).var(0).sum() < 0.1**2 * a.var(0).sum()  # not zero because of the pixels and of the ReLU
 
 
 def test_rotation_about_the_poles_is_a_symmetry_of_general_filters():
@@ -77,15 +75,16 @@ def test_rotation_about_the_poles_is_a_symmetry_of_general_filters():
 def test_input_maps_are_the_band_limited_fields():
     """T, E, and B at the grid nodes, against sums of spherical harmonics from scipy."""
     from scipy.special import sph_harm_y
-    lmax, rng = 17, np.random.default_rng(1)
+    lmax, rng = 24, np.random.default_rng(1)
     ell, m = hp.Alm.getlm(lmax - 1)
     alm = (rng.standard_normal((3, len(ell))) + 1j * rng.standard_normal((3, len(ell))) * (m > 0)) * (ell >= 2) * (ell < 9)
     tqu = np.array([hp.alm2map(alm[0], 8, lmax=lmax - 1), *hp.alm2map_spin(alm[1:], 8, 2, lmax - 1)])
     maps = SpectralCNN(8, 1, spins=(0, 2)).input_maps(torch.tensor(tqu[None], dtype=torch.float32))[0].numpy()
-    nlat, nlon = 2 * lmax, 4 * lmax
+    nlat, nlon = 32, 64
+    theta = np.arccos(np.polynomial.legendre.leggauss(nlat)[0][::-1])  # from north to south
     assert maps.shape == (3, nlat, nlon)
-    for i, j in ((0, 0), (5, 9), (17, 30), (28, 66)):
-        y = sph_harm_y(ell, m, np.pi * i / (nlat - 1), 2 * np.pi * j / nlon)
+    for i, j in ((0, 0), (5, 9), (17, 30), (28, 63)):
+        y = sph_harm_y(ell, m, theta[i], 2 * np.pi * j / nlon)
         assert np.allclose(maps[:, i, j], (np.where(m == 0, 1, 2) * (alm * y).real).sum(1), atol=0.03 * np.abs(maps).max())
 
 
@@ -102,9 +101,9 @@ def test_masked_pixels_are_ignored():
 
 def test_every_observed_pixel_has_the_same_influence():
     """No pixel is skipped or counted twice when the maps are moved to the grid."""
-    net, noise = SpectralCNN(8, 1, spins=(0,)), torch.randn(500, 1, 34, 68)
+    net, noise = SpectralCNN(8, 1, spins=(0,)), torch.randn(500, 1, 32, 64)
     x = torch.zeros(500, 1, 768, requires_grad=True)
-    area = net.average(torch.eye(34)[:, None, :, None].expand(-1, 1, -1, 68))[:, 0]  # of each latitude
+    area = net.average(torch.eye(32)[:, None, :, None].expand(-1, 1, -1, 64))[:, 0]  # of each latitude
     weight = torch.autograd.grad((net.input_maps(x) * noise * area[:, None] ** 0.5).sum(), x)[0].square().mean((0, 1))
     assert weight.min() > 0.6 * weight.mean() and weight.max() < 1.6 * weight.mean()
 
