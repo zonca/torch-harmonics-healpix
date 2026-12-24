@@ -125,3 +125,8 @@ def test_network_learns_the_peak_of_a_spectrum():
             optimizer.step()
     with torch.no_grad():
         assert torch.nn.functional.mse_loss(net.eval()(x[512:]), y[512:]) < 0.15
+
+
+def test_layers_share_the_tables_of_the_transforms():
+    net = SpectralCNN(nside=8, n_out=1, blocks=3)
+    assert len({id(b[0].sht) for b in net.blocks}) == 1 and all(b[0].isht is net.to_grid for b in net.blocks)

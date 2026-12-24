@@ -97,9 +97,10 @@ class SpectralCNN(nn.Module):
         grid = torch.empty(0) if full else self.to_grid(HealpixSHT(nside, lmax)(mask))[None, None]
         self.register_buffer("mask_grid", grid, persistent=False)
         sizes = [n_in if full else n_in + 1] + [channels] * blocks
-        self.blocks = nn.ModuleList(
-            nn.Sequential(SpectralConv(a, b, lmax, isotropic), nn.BatchNorm2d(b), nn.ReLU())
-            for a, b in zip(sizes, sizes[1:]))
+        layers = [SpectralConv(a, b, lmax, isotropic) for a, b in zip(sizes, sizes[1:])]
+        for layer in layers:  # the same transforms for all: their tables take most of the memory of the network
+            layer.sht, layer.isht = layers[0].sht, self.to_grid
+        self.blocks = nn.ModuleList(nn.Sequential(layer, nn.BatchNorm2d(channels), nn.ReLU()) for layer in layers)
         self.average = QuadratureS2(grid_shape(lmax), grid="legendre-gauss", normalize=True)
         self.head = nn.Sequential(nn.Linear(channels, 64), nn.ReLU(), nn.Linear(64, n_out))
 

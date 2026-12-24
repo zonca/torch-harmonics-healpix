@@ -127,4 +127,4 @@ y = to_healpix(layers(x))                      # (5, 1, 3072)
   training is faster. The transform of the maps is approximate above degree 2 N<sub>side</sub>, but these degrees can
   still help.
 - The memory of a training grows as `lmax`². A batch of 256 maps at the default size, for N<sub>side</sub> = 16,
-  needs 7 GB.
+  needs 7 GB. The tables of the transforms grow as `lmax`³: 5 MB at N<sub>side</sub> = 16, and 0.3 GB at 64.
