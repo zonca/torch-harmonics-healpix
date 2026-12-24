@@ -5,46 +5,63 @@ on:
     branches: [main, aa-revision]
   pull_request:
 
+env:
+  OMP_NUM_THREADS: 2
+
 jobs:
-  cpu-tests:
-    # Complete test suite on CPU (GPU tests self-skip without CUDA).
+  library:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[test]"
+      - run: mypy
+      - run: pytest tests --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
 
-      - name: Install CPU-only PyTorch
-        run: |
-          python -m pip install --upgrade pip
-          pip install "torch==2.14.*" --index-url https://download.pytorch.org/whl/cpu
+  documentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[test,docs]"
+      - run: mkdocs build --strict
 
-      - name: Install package and test dependencies
-        run: |
-          pip install -e ".[test,dev]"
-
-      - name: Static type check
-        run: python -m mypy
-
-      - name: Show environment
-        run: |
-          python - <<'EOF'
-          import torch, torch_harmonics, healpy, numpy, camb
-          print("torch", torch.__version__, "| cuda:", torch.cuda.is_available())
-          print("torch-harmonics", torch_harmonics.__version__)
-          print("healpy", healpy.__version__, "| numpy", numpy.__version__)
-          print("camb", camb.__version__)
-          EOF
-
-      - name: Run test suite
-        run: python -m pytest tests/ --cov=torch_harmonics_healpix --cov-report=term --cov-fail-under=95 -o faulthandler_timeout=300
+  paper:
+    # each group is one job, so that they run at the same time
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [test_train.py, test_validate.py, "test_exact_posterior.py test_error_origin.py", "test_input_information.py test_networks.py test_summarize.py"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[paper,test]"
+      - run: cd paper/tests && pytest ${{ matrix.tests }} --durations=5 -o faulthandler_timeout=600
 
   pseudo-spectra:
-    # NaMaster has no wheels, so its tests run in a conda environment without torch.
+    # NaMaster has no wheels: conda environment, without torch
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -52,13 +69,9 @@ jobs:
         shell: bash -el {0}
     steps:
       - uses: actions/checkout@v4
-
       - uses: mamba-org/setup-micromamba@v2
         with:
           environment-name: nmt
           create-args: -c conda-forge python=3.12 namaster healpy h5py astropy scipy pytest
-
-      - name: Run NaMaster tests
-        run: |
-          python -c "import pymaster; print('pymaster', pymaster.__version__)"
-          PYTHONPATH=src python -m pytest tests/test_pseudo_spectra.py
+      - run: python -c "import pymaster; print('pymaster', pymaster.__version__)"
+      - run: pytest paper/tests/test_pseudo_spectra.py

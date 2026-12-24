@@ -1,37 +1,35 @@
 [build-system]
-requires = ["setuptools>=64", "setuptools-scm>=8"]
+requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "torch-harmonics-healpix"
-version = "0.1.0"
-description = "Bridge HEALPix to torch-harmonics for spherical CNNs on CMB maps"
+dynamic = ["version"]
+description = "HEALPix maps in torch-harmonics: differentiable spherical harmonic transforms and a spectral CNN"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 authors = [
     {name = "Andrea Zonca", email = "zonca@sdsc.edu"},
 ]
-dependencies = [
-    "torch>=2.0",
-    "torch-harmonics>=0.9.4",
-    "healpy>=1.16",
-    "numpy",
-    "scipy",
-    "h5py",
+keywords = ["HEALPix", "spherical harmonics", "spherical CNN", "PyTorch", "cosmic microwave background"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Topic :: Scientific/Engineering :: Astronomy",
 ]
+dependencies = ["numpy", "torch>=2.4", "torch-harmonics>=0.9.4"]
+
+[project.urls]
+Source = "https://github.com/zonca/torch-harmonics-healpix"
 
 [project.optional-dependencies]
-dev = [
-    "pytest",
-    "pytest-cov",
-    "mypy",
-]
-test = [
-    "pytest",
-    "pytest-cov",
-    "camb",
-]
+test = ["healpy>=1.18", "mypy", "pytest", "pytest-cov", "pytest-xdist", "scipy>=1.15"]
+docs = ["mkdocs-material", "mkdocstrings[python]"]
+paper = ["astropy", "camb", "h5py", "healpy>=1.18", "scipy>=1.15"]
+
+[tool.setuptools.dynamic]
+version = {attr = "torch_harmonics_healpix.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -49,5 +47,5 @@ check_untyped_defs = true
 warn_return_any = true
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-addopts = "-v"
+testpaths = ["tests", "paper/tests"]
+pythonpath = ["src", "paper"]

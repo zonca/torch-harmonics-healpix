@@ -1,0 +1,26 @@
+site_name: torch-harmonics-healpix
+site_description: HEALPix maps in torch-harmonics
+repo_url: https://github.com/zonca/torch-harmonics-healpix
+theme:
+  name: material
+  features: [navigation.sections, content.code.copy]
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.arithmatex: {generic: true}
+extra_javascript:
+  - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: google
+            show_root_heading: true
+            show_source: false
+            heading_level: 3
+nav:
+  - Overview: index.md
