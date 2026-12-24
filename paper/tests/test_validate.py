@@ -209,7 +209,7 @@ CAMPAIGN_MISTAKES = {
     "other noise than the file name": lambda r: edit_run(r, noise=lambda q: 5.0),
     "stored maps counted as fresh": lambda r: edit_run(r, maps_seen=lambda q: 100000),
     "stopped too early": lambda r: edit_run(r, history=lambda q: q["history"][:197], maps_seen=lambda q: 19700000),
-    "training that did not converge": lambda r: edit_run(r, history=lambda q: [*q["history"][:-1], [200, 1.0, 1.1 * q["val_error"], q["history"][-1][3]]]),
+    "training that did not converge": lambda r: edit_run(r, history=lambda q: [*q["history"][:-3], *([*h[:2], 1.1 * q["val_error"], h[3]] for h in q["history"][-3:])]),
     "maps that differ from the archive": lambda r: edit_run(r, archive_deviation=lambda q: 8.0),
     "network of the last epoch": lambda r: edit_run(r, val_error=lambda q: q["history"][-1][2]),
     "an epoch missing after a restart": lambda r: edit_run(r, history=lambda q: q["history"][:5] + q["history"][6:]),
