@@ -201,6 +201,7 @@ torch-harmonics-healpix/
 │   ├── config_list.py               # v5: list of the campaign runs
 │   ├── eval_v4b_weights.py          # v5: per-map predictions of the released networks
 │   ├── dynamic_range.py             # v5: role of the faint tail of the spectrum
+│   ├── error_origin.py              # v5: do the networks miss the faint multipoles? map by map
 │   ├── summarize_v5.py              # v5: results_v5/summary.json, read by the paper
 │   ├── validate_campaign.py         # v5: checks of the archived maps and of every stored result
 │   ├── setup_popeye_venv_v4.sh      # Popeye venv builder

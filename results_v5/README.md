@@ -2,9 +2,9 @@
 
 Per-map estimates of every method on the same archived test maps
 ([Zenodo 25252749](https://doi.org/10.5281/zenodo.25252749), 1000 maps per
-configuration), so that all comparisons are paired. `summary.json` is the only
-file the paper reads, apart from the run histories and the bandpower ratios
-used by two figures.
+configuration), so that all comparisons are paired. The paper reads
+`summary.json`, `dynamic_range.json`, `error_origin.json`, and, for two figures, the run
+histories and the bandpower ratios.
 
 | Path | Content | Written by |
 |------|---------|------------|
@@ -14,6 +14,7 @@ used by two figures.
 | `nmt/nmt_*.npz`, `.json` | pseudo-spectrum fits: `v4b` (standard), `lnVar`, `calibrated` | `scripts/calibrated_pseudo_cl.py` |
 | `nmt/ratios_*.json` | exact over assumed bandpower rms and mean, three peak positions | the same with `--ratios_only` |
 | `dynamic_range.json` | exact error against noise, and Fisher information by spectrum level | `scripts/dynamic_range.py` |
+| `error_origin.json` | correlation of the network errors with those of the optimal estimator on noisy maps | `scripts/error_origin.py` |
 | `summary.json` | every statistic quoted in the paper | `scripts/summarize_v5.py` |
 
 ## Names
@@ -55,6 +56,7 @@ python scripts/exact_posterior.py --test 2 --f_sky 0.1 --K 32 --test_sets $TS --
 python scripts/calibrated_pseudo_cl.py --f_sky 0.1 --K 20 --coupled --test_sets $TS --outdir results_v5/nmt
 python scripts/calibrated_pseudo_cl.py --f_sky 0.1 --ratios_only --test_sets $TS --outdir results_v5/nmt
 python scripts/dynamic_range.py --out results_v5/dynamic_range.json
+python scripts/error_origin.py --test_sets $TS --results results_v5  # after the networks
 # one network; scripts/config_list.py {gpu,cpu,mlp} prints the arguments of the whole campaign
 python scripts/train_controls.py --test 2 --arch nnhealpix --regime fixed --f_sky 0.1 --seed 42 \
     --test_sets $TS --outdir out
