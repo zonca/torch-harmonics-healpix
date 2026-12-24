@@ -23,7 +23,7 @@ npm ci --prefix docs && npm run build --prefix docs   # DOCS_SEARCH=off on a pro
 
 ## Clusters
 
-- **Popeye** (Flatiron Institute, `ssh popeye`): all the jobs of the paper, from `paper/slurm/`. Get the code there with
+- **Popeye** (SDSC and Flatiron Institute, `ssh popeye`): all the jobs of the paper, from `paper/slurm/`. Get the code there with
   `git pull`, never with `scp` or `rsync`.
 - GPUs (V100 and A100) are in the partitions `gpu` and `gpupreempt`. The V100s need a CUDA 12.6 build of torch.
 - `/mnt/home` is nearly full: data go to `/mnt/sdceph/users`.

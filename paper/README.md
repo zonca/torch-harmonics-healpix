@@ -60,7 +60,7 @@ python paper/summarize.py
 python paper/validate.py --test_sets $TS --complete
 ```
 
-`slurm/` has the jobs that ran all this on the Popeye cluster of the Flatiron Institute. `make_test_sets.py` made the test
+`slurm/` has the jobs of the trainings and of the exact posteriors, for the Popeye cluster at the San Diego Supercomputer Center. `make_test_sets.py` made the test
 maps, and can check that the code still reproduces them. Figures and tables are made in the repository of the paper from
 [`results/`](results/README.md).
 
