@@ -27,7 +27,7 @@ same name the settings, the history of the training, and the errors on the test 
 | network | `spectral`: SpectralCNN of the library; `general`: the same with `isotropic=False`; `nnhealpix`: pixel-space network; `regression`: small network on the pseudo-spectra |
 | protocol | `fresh`: new training maps at every epoch; `long`: the same with twice the epochs; `stored`: the same 10^5 maps; `kt19`: protocol of Krachmalnicoff & Tomasi |
 | f_sky | observed fraction of the sky |
-| rms | white noise for each pixel; the rms of the signal in Tests 1 and 2 is between 3 and 6 |
+| rms | white noise for each pixel, in μK in Test 3; the rms of the signal in Tests 1 and 2 is between 3 and 6 |
 | seed | 42, 123, 777 |
 
 The networks with `_nside32` before the seed are for Test 2 on 10% of the sky at N_side = 32. All the others are for N_side = 16.
@@ -55,10 +55,13 @@ The networks return parameters with zero mean and unit variance. In Tests 1 and 
 and in Test 3 `tau = 0.055 + 0.05 / 12**0.5 * output`. The networks `kt19` of Tests 1 and 2 return the peak itself.
 At N_side = 32 use `nside=32` and `25 + 30 / 12**0.5 * output`.
 
-For Test 1 use `spins=(0,)` and `n_out=1`, and for Test 3 `spins=(2,)` and `n_out=1`. On a cut sky add `mask=mask`, with the mask in the
-[test sets](https://doi.org/10.5281/zenodo.25252749). The other two networks are in
+For Test 1 use `spins=(0,)` and `n_out=1`, and for Test 3 `spins=(2,)` and `n_out=1`, with maps in μK. On a cut sky multiply the maps by
+the mask and add `mask=mask`. The masks are in the [test sets](https://doi.org/10.5281/zenodo.25252749) of Test 2; Test 3 with f_sky = 0.5
+uses the same one.
+
+The other two networks are in
 [`paper/benchmark/networks.py`](https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/benchmark/networks.py), and `build` in
-`paper/train.py` creates any of them. The input of `regression` is not the maps but `net.features(qu)`.
+`paper/train.py` creates any of them. The input of `regression` is not the maps but `net.features(qu)`, with masked maps.
 
 ## Limits
 
