@@ -26,7 +26,10 @@ GENERAL = LONG = [(2, "1.0", 0), (2, "0.1", 0)]
 
 
 def nside32():
-    return [f"{q} --nside 32" for a in ("spectral", "nnhealpix", "regression") for q in lines(a, "fresh", [(2, "0.1", 0)])]
+    case = [(2, "0.1", 0)]
+    out = [q for a in ("spectral", "nnhealpix", "regression") for q in lines(a, "fresh", case)]
+    out += lines("spectral", "long", case, SEEDS[:1]) + lines("nnhealpix", "long", case) + lines("regression", "long", case)
+    return [f"{q} --nside 32" for q in out]
 
 
 def lines(arch, protocol, configurations, seeds=SEEDS):
