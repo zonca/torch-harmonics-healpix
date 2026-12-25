@@ -235,13 +235,15 @@ def check_archive_and_simulator(rep, root, n_sim=1000, n_slow=200):
         if key not in seen:  # the noiseless maps of Test 2 may be the same at every sky fraction
             check_maps(rep, "archive " + name, h, maps[:n], expected(h, test, idx[:n], spectra), noise)
             seen[key] = name
-        for s in ((1, 5) if name == "t2_fsky1_noise0" else ()):
-            check_maps(rep, f"archive t2_fsky1_noise{s}", h, add_test_noise(maps, s), expected(h, 2, idx), s)
-            labels[f"t2_fsky1_noise{s}"] = lab
+        for s in {"t2_fsky1_noise0": (1, 5), "t3_fsky1_noise0": (0.2,)}.get(name, ()):
+            check_maps(rep, f"archive t{test}_fsky1_noise{s}", h, add_test_noise(maps, s), expected(h, test, idx, spectra), s)
+            labels[f"t{test}_fsky1_noise{s}"] = lab
         if name == "t2_fsky0.1_noise0":
             labels["t2_fsky0.1_noise1"] = labels["t2_fsky0.1_noise5"] = lab
+        if test == 3:
+            labels["t3_fsky0.5_noise0.2"] = lab
         # the simulator, at labels of its own
-        for s in {1: (noise,), 2: (0, 1, 5) if name.startswith("t2_fsky1_") else (0,) if nside > 16 else (), 3: (0,)}[test]:
+        for s in {1: (noise,), 2: (0, 1, 5) if name.startswith("t2_fsky1_") else (0,) if nside > 16 else (), 3: (0, 0.2)}[test]:
             sim = Simulator(test, s, 1.0, root, torch.device("cpu"), nside)
             par = sim.parameters(n_sim if nside == NSIDE else n_slow, 99)
             x = sim.maps(par, torch.Generator().manual_seed(99)).numpy()
@@ -273,7 +275,7 @@ def check_exact(rep, exact, labels):
     # the data of the second configuration are a degraded version of those of the first
     chain = [f"t2_fsky{f}_noise0" for f in ("1", "0.5", "0.2", "0.1", "0.05")]
     pairs = [*zip(chain, chain[1:]), *((f"t2_fsky{f}_noise0", f"t2_fsky{f}_noise{n}") for f in ("1", "0.1") for n in (1, 5)),
-             *(("t2_fsky1_noise%d" % n, "t2_fsky0.1_noise%d" % n) for n in (1, 5))]
+             *(("t2_fsky1_noise%d" % n, "t2_fsky0.1_noise%d" % n) for n in (1, 5)), ("t3_fsky1_noise0", "t3_fsky0.5_noise0.2")]
     for a, b in pairs:
         if a in exact and b in exact and np.allclose(exact[a]["truth"], exact[b]["truth"]):
             check_bound(rep, f"exact {b}", exact[a], exact[b]["mean"])

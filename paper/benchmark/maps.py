@@ -69,7 +69,7 @@ def sky_mask(f_sky, nside=NSIDE):
 
 
 def add_test_noise(maps, noise, seed=2026):
-    """Add white noise of rms ``noise`` per pixel to the archived maps of Test 2, which are noiseless.
+    """Add white noise of rms ``noise`` per pixel to the archived maps of Tests 2 and 3, which are noiseless.
 
     All the estimators must see the same noisy maps, so the realization is fixed by ``seed``.
     """

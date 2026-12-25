@@ -119,9 +119,9 @@ def load_test(sim, noise, f_sky, root):
                  3: ("test3_cnn.h5", "tau_spectrum_index")}[sim.test]
     with h5py.File(os.path.join(root, name)) as h:
         maps, par = h["maps"][:].astype(np.float32), h[key][:].astype(float)
-        if sim.test > 1 and not np.array_equal(h["mask"][:] > 0, sim.mask.cpu().numpy() > 0):
+        if sim.test == 2 and not np.array_equal(h["mask"][:] > 0, sim.mask.cpu().numpy() > 0):
             raise RuntimeError(f"{name}: the mask is not the one of the simulator")
-    if sim.test == 2:
+    if sim.test > 1:
         maps = add_test_noise(maps, noise)
     x = torch.from_numpy(maps.reshape(len(maps), -1, maps.shape[-1])).to(sim.device) * sim.mask
     return x, par.reshape(len(par), -1)[:, :2 if sim.test == 2 else 1]

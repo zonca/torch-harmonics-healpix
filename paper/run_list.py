@@ -17,9 +17,10 @@ TEST1 = [(1, "1.0", noise) for noise in (0, 5, 10, 15)]
 TEST2 = [(2, f_sky, 0) for f_sky in F_SKY]
 TEST2_NOISE = [(2, f_sky, noise) for noise in (5, 1) for f_sky in ("1.0", "0.1")]
 TEST3 = [(3, "1.0", 0)]
+TEST3_NOISE = [(3, "0.5", 0.2)]  # with a mask and noise, as for a real measurement
 
 # (test, f_sky, noise) of the runs of each protocol
-FRESH = TEST2 + TEST2_NOISE + TEST3 + TEST1
+FRESH = TEST2 + TEST2_NOISE + TEST3 + TEST3_NOISE + TEST1
 STORED = TEST2 + TEST2_NOISE[:2]
 KT19 = TEST1 + TEST2 + TEST3
 GENERAL = LONG = [(2, "1.0", 0), (2, "0.1", 0)]

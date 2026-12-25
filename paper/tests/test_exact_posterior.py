@@ -3,16 +3,17 @@
 import h5py
 import numpy as np
 import pytest
+from astropy.io import fits
+from scipy.stats import multivariate_normal
 
 import exact_posterior
 from benchmark.basis import scalar_basis, spin2_basis
-from benchmark.maps import sky_mask
+from benchmark.maps import add_test_noise, sky_mask
 
 from helpers import run_main
 
 
 def test_likelihood_matches_scipy():
-    from scipy.stats import multivariate_normal
     rng = np.random.default_rng(0)
     A = rng.standard_normal((6, 9))
     S, X = A @ A.T, rng.standard_normal((6, 4))
@@ -83,7 +84,6 @@ def test_exact_posterior_tau(test_sets, tmp_path):
     pull = (z["mean"] - z["truth"]) / z["sd"]
     assert abs(pull.mean()) < 0.5 and 0.7 < pull.std() < 1.35
     # the same posterior from the two spectra; without the B modes it would be different
-    from astropy.io import fits
     with fits.open(test_sets / "test3_tau_grid.fits") as h:
         tau, spectra = h["TAU_VALUES"].data, [h[k].data[:, 2:].astype(float) for k in ("CL_EE", "CL_BB")]
     with h5py.File(test_sets / "test3_cnn.h5") as h:
@@ -122,3 +122,25 @@ def test_exact_posterior_exchanges_e_and_b(polarization, tmp_path, monkeypatch):
                      "--outdir", tmp_path / name)
         out.append(np.load(tmp_path / name / "exact_t2_fsky0.05_noise0_K10_reg1.npz")["mean"])
     assert np.allclose(out[0], out[1][:, ::-1], atol=1e-6)
+
+
+def test_exact_posterior_tau_with_mask_and_noise(test_sets, tmp_path):
+    """Against scipy on a regular grid of tau. The toy spectra, and so the covariance, are linear in tau^2."""
+    run_main(exact_posterior, "--test", 3, "--f_sky", 0.1, "--noise", 0.05, "--K", 12, "--test_sets", test_sets, "--outdir", tmp_path)
+    z = np.load(tmp_path / "exact_t3_fsky0.1_noise0.05_K12_reg0.0001.npz")
+    with fits.open(test_sets / "test3_tau_grid.fits") as h:
+        tau, ee, bb = (h[k].data.astype(float) for k in ("TAU_VALUES", "CL_EE", "CL_BB"))
+    with h5py.File(test_sets / "test3_cnn.h5") as h:
+        d, truth = h["maps"][:], h["tau_spectrum_index"][:, 0]
+    seen = sky_mask(0.1)
+    x = add_test_noise(d, 0.05)[..., seen].reshape(len(d), -1)
+    ell, YE, YB = spin2_basis(16, 47, tuple(np.where(np.r_[seen, seen])[0]))
+    a, b = tau.argmin(), tau.argmax()
+    Sa, Sb = ((YE * ee[i, ell]) @ YE.T + (YB * bb[i, ell]) @ YB.T for i in (a, b))
+    slope, g = (Sb - Sa) / (tau[b] ** 2 - tau[a] ** 2), np.linspace(0.03, 0.08, 101)
+    noise = 0.05**2 * np.eye(len(Sa))
+    lnl = np.array([multivariate_normal(cov=Sa + (t**2 - tau[a] ** 2) * slope + noise).logpdf(x) for t in g])
+    P = np.exp(lnl - lnl.max(0))
+    P[[0, -1]] /= 2  # trapezoidal rule
+    assert np.allclose((g @ P) / P.sum(0), z["mean"][:, 0], atol=0.01 * z["sd"].mean())
+    assert np.allclose(z["truth"][:, 0], truth) and np.corrcoef(z["mean"][:, 0], truth)[0, 1] > 0.9

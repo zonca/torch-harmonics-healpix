@@ -88,7 +88,8 @@ def test_simulator_applies_the_mask():
 
 @pytest.mark.parametrize("test,noise,f_sky,name,key", [
     (1, 5, 1.0, "test1_cnn_noise5.h5", "ell_p"), (2, 0, 0.05, "test2_cnn_fsky0.05.h5", "ell_ep_bp"),
-    (2, 5, 0.05, "test2_cnn_fsky0.05.h5", "ell_ep_bp"), (3, 0, 1.0, "test3_cnn.h5", "tau_spectrum_index")])
+    (2, 5, 0.05, "test2_cnn_fsky0.05.h5", "ell_ep_bp"), (3, 0, 1.0, "test3_cnn.h5", "tau_spectrum_index"),
+    (3, 0.2, 0.5, "test3_cnn.h5", "tau_spectrum_index")])
 def test_archived_maps_are_read_with_their_own_parameters(test_sets, test, noise, f_sky, name, key):
     """E before B, map by map, masked, and with the noise that all the estimators share."""
     x, par = train.load_test(train.Simulator(test, noise, f_sky, test_sets, CPU), noise, f_sky, test_sets)
@@ -96,7 +97,7 @@ def test_archived_maps_are_read_with_their_own_parameters(test_sets, test, noise
         maps, want = h["maps"][:].astype(np.float32), h[key][:]
     want = want[:, :1] if test == 3 else want.reshape(len(maps), -1)
     assert par.shape == (len(maps), 2 if test == 2 else 1) and np.array_equal(par, want)
-    if test == 2:
+    if test > 1:
         maps = add_test_noise(maps, noise) * sky_mask(f_sky)
     assert np.allclose(x.numpy(), maps.reshape(x.shape), atol=1e-5)
 

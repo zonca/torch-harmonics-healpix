@@ -26,10 +26,11 @@ import time
 
 import h5py
 import numpy as np
+from astropy.io import fits
 from scipy.linalg import solve_triangular
 
 from benchmark.basis import scalar_basis, spin2_basis
-from benchmark.maps import LMAX, NSIDE, add_test_noise, peak_range, test2_file
+from benchmark.maps import LMAX, NSIDE, PEAK_RANGE, TAU_RANGE, add_test_noise, peak_range, sky_mask, test2_file
 from benchmark.maps import peak_spectrum as peak
 
 
@@ -65,6 +66,16 @@ def summarize(P, g):
     return m, np.sqrt(P @ (g - m) ** 2), np.interp(0.5, c / c[-1], g)
 
 
+def one_parameter(covariance, X, K, lo, hi):
+    """Posterior of one parameter, uniform in [lo, hi], for the maps in the columns of X: summarize() and the mode."""
+    x, nod = nodes(K, lo, hi)
+    L = np.array([lnl_nodes(covariance(q), X) for q in nod])
+    g = np.linspace(lo, hi, 3001)
+    G = interp(x, g, lo, hi) @ L
+    est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()), g)] for k in range(X.shape[1])])
+    return est, g[G.argmax(0)][:, None]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--test", type=int, required=True, choices=(1, 2, 3))
@@ -87,12 +98,7 @@ def main():
             X, truth = h["maps"][:].T, h["ell_p"][:].astype(float)[:, None]
         X = X + a.reg * rng.standard_normal(X.shape)
         ell, Y = scalar_basis(NSIDE, LMAX)
-        x, nod = nodes(a.K)
-        L = np.array([lnl_nodes((Y * peak(ell, q)) @ Y.T + sig**2 * np.eye(len(Y)), X) for q in nod])
-        g = np.linspace(5, 20, 3001)
-        G = interp(x, g) @ L
-        est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()), g)] for k in range(X.shape[1])])
-        mode = g[G.argmax(0)][:, None]
+        est, mode = one_parameter(lambda q: (Y * peak(ell, q)) @ Y.T + sig**2 * np.eye(len(Y)), X, a.K, *PEAK_RANGE)
     elif a.test == 2:
         with h5py.File(f"{a.test_sets}/{test2_file(a.f_sky, a.nside)}") as h:
             d, truth, mask = h["maps"][:], h["ell_ep_bp"][:].astype(float), h["mask"][:] > 0
@@ -116,24 +122,30 @@ def main():
             P = np.exp(G - G[i, j])
             est[k, 0], est[k, 1] = summarize(P.sum(1), g), summarize(P.sum(0), g)
     else:
-        from astropy.io import fits
         with h5py.File(f"{a.test_sets}/test3_cnn.h5") as h:
-            d, truth = h["maps"][:], h["tau_spectrum_index"][:, :1]
-        with fits.open(f"{a.test_sets}/test3_tau_grid.fits") as hd:
-            tau = hd["TAU_VALUES"].data.astype(float)
-            cl = np.hstack([hd[x].data.astype(float)[:, 2:LMAX + 1] for x in ("CL_EE", "CL_BB")])
-        # full sky, noiseless: least-squares alm are exact, likelihood is diagonal in E and B
-        ell, YE, YB = spin2_basis(NSIDE, LMAX)
-        Y = np.hstack([YE, YB])  # well conditioned: the normal equations lose nothing
-        alm = np.linalg.solve(Y.T @ Y, Y.T @ d.reshape(len(d), -1).T)
-        s = np.array([(x[ell == q] ** 2).sum(0) for x in np.split(alm, 2) for q in range(2, LMAX + 1)])
-        n = np.tile(2 * np.arange(2, LMAX + 1) + 1, 2)
+            d, truth = add_test_noise(h["maps"][:], a.noise), h["tau_spectrum_index"][:, :1]
+        with fits.open(f"{a.test_sets}/test3_tau_grid.fits") as h:
+            tau, ee, bb = (h[k].data.astype(float) for k in ("TAU_VALUES", "CL_EE", "CL_BB"))
         o = np.argsort(tau)
-        g, c = tau[o], cl[o]
-        G = -0.5 * ((1 / c) @ s + (np.log(c) @ n)[:, None])
-        w = np.gradient(g)[:, None]  # uniform prior on an irregular grid
-        est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()) * w[:, 0], g)] for k in range(len(d))])
-        mode = g[G.argmax(0)][:, None]
+        tau, ee, bb = tau[o], ee[o, :LMAX + 1], bb[o, :LMAX + 1]
+        mask = sky_mask(a.f_sky)
+        obs = np.where(np.r_[mask, mask])[0]
+        ell, YE, YB = spin2_basis(NSIDE, LMAX, tuple(obs))
+        Y, X = np.hstack([YE, YB]), d.reshape(len(d), -1).T[obs]
+        if mask.all() and a.noise == 0:  # least-squares alm are exact, and the likelihood is diagonal in E and B
+            alm = np.linalg.solve(Y.T @ Y, Y.T @ X)  # well conditioned: the normal equations lose nothing
+            s = np.array([(x[ell == q] ** 2).sum(0) for x in np.split(alm, 2) for q in range(2, LMAX + 1)])
+            n = np.tile(2 * np.arange(2, LMAX + 1) + 1, 2)
+            g, c = tau, np.hstack([ee[:, 2:], bb[:, 2:]])
+            G = -0.5 * ((1 / c) @ s + (np.log(c) @ n)[:, None])
+            w = np.gradient(g)[:, None]  # uniform prior on an irregular grid
+            est = np.array([[summarize(np.exp(G[:, k] - G[:, k].max()) * w[:, 0], g)] for k in range(len(d))])
+            mode = g[G.argmax(0)][:, None]
+        else:
+            def spectra(q):  # C_l of each column of Y, between the rows of the grid, which are 1e-5 apart
+                return np.concatenate([np.array([np.interp(q, tau, c[:, k]) for k in range(LMAX + 1)])[ell] for c in (ee, bb)])
+            X = X + a.reg * rng.standard_normal(X.shape)
+            est, mode = one_parameter(lambda q: (Y * spectra(q)) @ Y.T + sig**2 * np.eye(len(Y)), X, a.K, *TAU_RANGE)
 
     mean, sd, med = est[:, :, 0], est[:, :, 1], est[:, :, 2]
     pct = lambda e: (100 * np.abs(e - truth) / truth)
