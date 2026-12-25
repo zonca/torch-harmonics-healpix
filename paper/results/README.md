@@ -21,7 +21,8 @@ comparisons are paired.
 repository small these are only in `network_predictions.zip`, in the same Zenodo record as the test maps. No number of
 the paper needs them, and `validate.py` checks them if they are there.
 
-**Names of the networks:** `t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}`. The networks are `spectral`,
+**Names of the networks:** `t{test}_{network}_{protocol}_fsky{f_sky}_noise{rms}_seed{seed}`, with `_nside32` before the seed for the
+trainings at N_side = 32, and in the names of their exact posteriors. The networks are `spectral`,
 `general`, `nnhealpix`, and `regression`; the protocols `fresh`, `long`, `stored`, and `kt19`
 (see `train.py`).
 

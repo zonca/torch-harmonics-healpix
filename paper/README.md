@@ -8,7 +8,8 @@ convolutional networks for CMB parameter estimation on HEALPix maps* (in prepara
 ## The benchmark
 
 The three tests of Krachmalnicoff & Tomasi (2019, KT19,
-[arXiv:1902.04083](https://arxiv.org/abs/1902.04083)), at N_side = 16:
+[arXiv:1902.04083](https://arxiv.org/abs/1902.04083)), at N_side = 16. One case of Test 2, f_sky = 0.1 without noise, is repeated at
+N_side = 32 (`--nside 32`), with all the multipoles of the spectra doubled:
 
 | Test | Maps | Parameters | Sky and noise |
 |---|---|---|---|
@@ -50,6 +51,7 @@ python paper/train.py --test 2 --arch spectral --protocol fresh --f_sky 0.1 --se
 # the arguments of all the trainings
 python paper/run_list.py gpu
 python paper/run_list.py cpu
+python paper/run_list.py nside32
 # where the errors come from
 python paper/dynamic_range.py --out $R/dynamic_range.json
 python paper/input_information.py --test_sets $TS
