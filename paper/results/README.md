@@ -30,7 +30,7 @@ trainings at N_side = 32, and in the names of their exact posteriors. The networ
 regularizing noise. The summary uses the largest K; the smaller ones document the convergence. `apo5` is the
 apodization in degrees, and `coupled` marks the forward-modeled fit to coupled pseudo-spectra.
 
-**Noise** is the rms of white noise for each pixel. In Test 2 it is added to the archived noiseless maps by
+**Noise** is the rms of white noise for each pixel. In Tests 2 and 3 it is added to the archived noiseless maps by
 `benchmark.maps.add_test_noise`, always with the same seed.
 
 **Checks.** `python paper/validate.py --test_sets $TS` verifies every file here and the archived maps: statistics of the

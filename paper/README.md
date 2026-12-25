@@ -15,7 +15,7 @@ N_side = 32 (`--nside 32`), with all the multipoles of the spectra doubled:
 |---|---|---|---|
 | 1 | T | peak of the spectrum, ℓ_p | full sky; σ_n = 0, 5, 10, 15 |
 | 2 | Q, U | peaks of the E and B spectra | f_sky = 1, 0.5, 0.2, 0.1, 0.05; also σ_n = 1 and 5 at f_sky = 1 and 0.1 |
-| 3 | Q, U | optical depth τ | full sky, no noise |
+| 3 | Q, U | optical depth τ | full sky without noise; f_sky = 0.5 with σ_n = 0.2 μK |
 
 | Method | Name in the files | What it is | Script |
 |---|---|---|---|
@@ -28,7 +28,7 @@ N_side = 32 (`--nside 32`), with all the multipoles of the spectra doubled:
 | NNhealpix | `nnhealpix` | re-implementation of the pixel-space network of KT19 | `train.py` |
 
 Each network is trained in up to four ways: `fresh` draws new maps at every epoch, `long` does the same for twice as many
-epochs, `stored` uses the same 10^5 maps at every epoch, and `kt19` is the protocol of KT19. There are three seeds for each case, and one for `long`. The docstring of `train.py` has the details.
+epochs, `stored` uses the same 10^5 maps at every epoch, and `kt19` is the protocol of KT19. There are three seeds for each case, and for `long` at least one. The docstring of `train.py` has the details.
 
 ## Reproducing the results
 
