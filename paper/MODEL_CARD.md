@@ -12,7 +12,7 @@ tags:
 # Networks of the paper on spectral and pixel-space CNNs for HEALPix maps
 
 Trained networks that estimate cosmological parameters from simulated maps of the cosmic microwave background at
-N_side = 16, for the three tests of [Krachmalnicoff & Tomasi (2019)](https://arxiv.org/abs/1902.04083). They reproduce the
+N_side = 16, for the three tests of [Krachmalnicoff & Tomasi (2019)](https://arxiv.org/abs/1902.04083), and in one case at N_side = 32. They reproduce the
 results of the paper, and are not meant for real data. For your own maps, train a network with
 [the library](https://github.com/zonca/torch-harmonics-healpix): it takes about an hour on one GPU.
 
@@ -29,6 +29,8 @@ same name the settings, the history of the training, and the errors on the test 
 | f_sky | observed fraction of the sky |
 | rms | white noise for each pixel; the rms of the signal in Tests 1 and 2 is between 3 and 6 |
 | seed | 42, 123, 777 |
+
+The networks with `_nside32` before the seed are for Test 2 on 10% of the sky at N_side = 32. All the others are for N_side = 16.
 
 ## Use
 
@@ -51,11 +53,12 @@ with torch.no_grad():
 
 The networks return parameters with zero mean and unit variance. In Tests 1 and 2 the peak is `12.5 + 15 / 12**0.5 * output`, as above,
 and in Test 3 `tau = 0.055 + 0.05 / 12**0.5 * output`. The networks `kt19` of Tests 1 and 2 return the peak itself.
+At N_side = 32 use `nside=32` and `25 + 30 / 12**0.5 * output`.
 
 For Test 1 use `spins=(0,)` and `n_out=1`, and for Test 3 `spins=(2,)` and `n_out=1`. On a cut sky add `mask=mask`, with the mask in the
 [test sets](https://doi.org/10.5281/zenodo.25252749). The other two networks are in
 [`paper/benchmark/networks.py`](https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/benchmark/networks.py), and `build` in
-`paper/train.py` creates any of them.
+`paper/train.py` creates any of them. The input of `regression` is not the maps but `net.features(qu)`.
 
 ## Limits
 
@@ -65,5 +68,6 @@ the posterior mean, without uncertainties.
 
 ## Training data
 
-Simulated Gaussian maps, 10^5 for each epoch, with uniform priors: 5 to 20 for the peaks, 0.03 to 0.08 for τ.
+Simulated Gaussian maps, 10^5 for each epoch, with uniform priors: 5 to 20 for the peaks (10 to 40 at
+N_side = 32), 0.03 to 0.08 for τ.
 The [README of the paper code](https://github.com/zonca/torch-harmonics-healpix/blob/main/paper/README.md) has the details.
